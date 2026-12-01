@@ -3912,6 +3912,8 @@ public:
 
 ### [140. Word Break II](https://leetcode.com/problems/word-break-ii/)
 
+#### tag - dp table 的定义挺难想，因为中间没有结果的 dp 可以为空数组，没想到。计算下标要十分注意，dp[i] 代表 s[0...i - 1]。复杂度分析很难，这道题可以多做
+
 ```cpp
 class Solution {
 private:
@@ -3957,44 +3959,57 @@ class Solution {
 public:
     vector<string> wordBreak(string s, vector<string>& wordDict) {
         // edge case
-        if (s.empty() || wordDict.empty()) return {};
+        if (s.empty() || wordDict.empty()) {
+            return {};
+        }
 
-        // dp[i] represents s(0...i-1) can be constructed by the words in dict
-        std::vector<std::vector<std::string>> dp(s.size() + 1);
+        const int n = s.size();
+
+        std::unordered_set<std::string> words(wordDict.begin(), wordDict.end());
+
+        // dp[i] all possible valid sentences that can be formed from s[0...i - 1]
+        // state transition:
+        // if s[j...i-1] is a valid dictionary word, append it to every valid sentence in dp[j]
+        std::vector<std::vector<std::string>> dp(n + 1);
+
+        // initialize dp table
         dp[0] = {""};
-        
-        std::unordered_set<std::string> dict(wordDict.begin(), wordDict.end());
 
-        for (int i = 1; i <= s.size(); ++i) {
-            for (const auto& word : wordDict) {
-                const auto len = word.size();
+        for (int i = 1; i <= n; ++i) {
+            for (int j = 0; j < i; ++j) {
+                auto sub = s.substr(j, i - j);
+                if (dp[j].empty() || !words.count(sub)) {
+                    continue;
+                }
 
-                if (i >= len && !dp[i - len].empty() && s.compare(i - len, len, word) == 0) {
-                    for (const auto& str : dp[i - len]) {
-                        std::string newStr;
-                        if (str.empty()) {
-                            newStr = word;
-                        } else {
-                            newStr = str + " " + word;
-                        }
-                        dp[i].push_back(newStr);
+                for (const auto& prefix : dp[j]) {
+                    if (prefix.empty()) {
+                        dp[i].push_back(sub);
+                    } else {
+                        dp[i].push_back(prefix + " " + sub);
                     }
                 }
             }
         }
 
-        return dp[s.size()];
+        return dp[n];
     }
 };
 
 /*
-Time Complexity: O(s.size() * wordDict.size() * dp[j].size())
-or 
-Time Complexity: O(n * l * k) where n represents s.size(), l represents wordDict.size(), k represents average combination number
+Time Complexity: O(D + n^3 + n * 2^n)
+Space Complexity: O(D + n * 2^n)
 
-Space Complexity: O(s.size() * average sentence size)
-or 
-Space Complexity: O(n * m) where n represents s.size(), m represents average sentence size
+where:
+- n is the length of s.
+- D is the total number of characters in wordDict.
+
+In the worst case, there are 2^(n-1) possible
+ways to split the string, since each position
+between two adjacent characters can either
+have a space or not.
+
+Constructing each sentence takes O(n) time.
 */
 ```
 
@@ -8131,6 +8146,107 @@ public:
             account.push_back(email2NameMap[email]);
             account.insert(account.end(), emails.begin(), emails.end());
             res.push_back(account);
+        }
+
+        return res;
+    }
+};
+```
+
+#### union find
+
+```cpp
+class Solution {
+private:
+    std::vector<int> parent;
+    std::vector<int> size;
+
+    int find(int x) {
+        if (x == parent[x]) {
+            return x;
+        }
+
+        auto root = find(parent[x]);
+        parent[x] = root;
+        return root;
+    }
+
+    bool unite(int a, int b) {
+        auto rootA = find(a);
+        auto rootB = find(b);
+
+        if (rootA == rootB) {
+            return false;
+        }
+
+        if (size[rootA] > size[rootB]) {
+            parent[rootB] = rootA;
+            size[rootA] += size[rootB];
+        } else {
+            parent[rootA] = rootB;
+            size[rootB] += size[rootA];
+        }
+
+        return true;
+    }
+
+public:
+    vector<vector<string>> accountsMerge(vector<vector<string>>& accounts) {
+        // edge case
+        if (accounts.empty()) {
+            return {};
+        }
+
+        const int n = accounts.size();
+
+        // initailize union find
+        parent.resize(n);
+        size.assign(n, 1);
+        for (int i = 0; i < n; ++i) {
+            parent[i] = i;
+        }
+
+        std::unordered_map<std::string, std::unordered_set<int>> email2Accounts;
+
+        for (int i = 0; i < n; ++i) {
+            auto& account = accounts[i];
+
+            for (int j = 1; j < account.size(); ++j) {
+                email2Accounts[account[j]].insert(i);
+            }
+        }
+
+        for (const auto& [email, accounts] : email2Accounts) {
+            const auto frontNode = *accounts.begin();
+            for (const auto account : accounts) {
+                unite(frontNode, account);
+            }
+        }
+
+        std::vector<std::vector<int>> groups(n);
+        for (int i = 0; i < n; ++i) {
+            groups[find(i)].push_back(i);
+        }
+
+        std::vector<std::vector<std::string>> res;
+        for (const auto& group : groups) {
+            if (group.empty()) {
+                continue;
+            }
+
+            std::vector<std::string> account;
+
+            account.push_back(accounts[group[0]].front());
+
+            std::unordered_set<std::string> emails;
+            for (const auto i : group) {
+                emails.insert(accounts[i].begin() + 1, accounts[i].end());
+            }
+
+            account.insert(account.end(), emails.begin(), emails.end());
+            std::sort(account.begin() + 1, account.end());
+
+            res.push_back(std::move(account));
         }
 
         return res;
@@ -13287,7 +13403,7 @@ Space Complexity: O(V)
 
 ### [743. Network Delay Time](https://leetcode.com/problems/network-delay-time/)
 
-#### tag - 好题，经典。第一次学习并使用 Dijkstra 算法，有趣。注意 if (d > dist[curNode]) { and if (newD < dist[neighbor]) { 这些边界条件；以及在算时间复杂度中，pq 里最多可以存 E 个元素，因为我们使用 lazy deletion，相同的 V 可以重复进入 pq，所以 pq 里的元素是可以超过 V 的，可以让 AI 帮忙举例子
+#### tag - 好题，经典。第一次学习并使用 Dijkstra 算法，有趣。注意 if (curDist > dist[cur]) and if (newDist < dist[neighbor]) 这些边界条件，使用 if (curDist > dist[cur]) 是因为只拒绝更差的，等于意味着当前数据依然有效。如果写 if (curDist >= dist[cur]) 连第一次进入循环都会跳过，因为 0 == 0；使用 if (curDist > dist[cur]) 是因为只有找到更好的路径，才值得更新并重新入队，An equally short path doesn't improve the result, and pushing it again would lead to redundant processing，会使 count 再加 1，导致结果不对；以及在算时间复杂度中，pq 里最多可以存 E 个元素，因为我们使用 lazy deletion，相同的 V 可以重复进入 pq，所以 pq 里的元素是可以超过 V 的，可以让 AI 帮忙举例子
 
 ```cpp
 class Solution {
@@ -14017,58 +14133,820 @@ public:
 };
 ```
 
-### []()
+### [207. Course Schedule](https://leetcode.com/problems/course-schedule/)
+
+#### tag - 好题，第一次学习环检测和拓扑排序，可以用 dfs 和 bfs 两种方法来做；dfs 方法里需要先判断 onPath[cur] 再判断 visited[cur]；；bfs 方法里不需要 visited，原因是 We don't need a visited array because each node is enqueued only when its indegree becomes zero. Since indegrees only decrease, each node can be enqueued at most once.
+
+#### dfs
 
 ```cpp
+class Solution {
+private:
+    void dfs(const std::vector<std::vector<int>>& graph,
+             std::vector<bool>& onPath,
+             std::vector<bool>& visited,
+             int cur,
+             bool& canFinishAll) {
+        if (!canFinishAll) {
+            return;
+        }
 
+        if (onPath[cur]) {
+            canFinishAll = false;
+            return;
+        }
+
+        if (visited[cur]) {
+            return;
+        }
+
+        onPath[cur] = true;
+        visited[cur] = true;
+
+        for (const auto neighbor : graph[cur]) {
+            dfs(graph, onPath, visited, neighbor, canFinishAll);
+        }
+
+        onPath[cur] = false;
+    }
+
+public:
+    bool canFinish(int numCourses, vector<vector<int>>& prerequisites) {
+        // edge case
+        if (numCourses < 0) {
+            return false;
+        }
+
+        // build an adjacency list
+        std::vector<std::vector<int>> graph(numCourses);
+        for (const auto& prerequisite : prerequisites) {
+            auto a = prerequisite.front();
+            auto b = prerequisite.back();
+
+            graph[b].push_back(a);
+        }
+
+        std::vector<bool> onPath(numCourses, false);
+        std::vector<bool> visited(numCourses, false);
+        bool canFinishAll = true;
+
+        for (const auto& prerequisite : prerequisites) {
+            dfs(graph, onPath, visited, prerequisite.back(), canFinishAll);
+            if (!canFinishAll) {
+                return canFinishAll;
+            }
+        }
+
+        return canFinishAll;
+    }
+};
+
+/*
+Time Complexity: O(n + m), where n is numCourses, m is prerequisites.size()
+Space Complexity: O(n + m)
+*/
 ```
 
-### []()
+#### bfs
 
 ```cpp
+class Solution {
+public:
+    bool canFinish(int numCourses, vector<vector<int>>& prerequisites) {
+        // edge case
+        if (numCourses < 0) {
+            return false;
+        }
 
+        // build an adjacency list
+        std::vector<std::vector<int>> graph(numCourses);
+        std::vector<int> indegree(numCourses, 0);
+
+        for (const auto& prerequisite : prerequisites) {
+            auto a = prerequisite.front();
+            auto b = prerequisite.back();
+
+            graph[b].push_back(a);
+            ++indegree[a];
+        }
+
+        std::queue<int> q;
+        for (int i = 0; i < numCourses; ++i) {
+            if (indegree[i] == 0) {
+                q.push(i);
+            }
+        }
+
+        int count = 0;
+
+        while (!q.empty()) {
+            auto cur = q.front();
+            q.pop();
+
+            ++count;
+
+            for (const auto neighbor : graph[cur]) {
+                --indegree[neighbor];
+
+                if (indegree[neighbor] == 0) {
+                    q.push(neighbor);
+                }
+            }
+        }
+
+        return count == numCourses;
+    }
+};
+
+/*
+Time Complexity: O(n + m), where n is numCourses, m is prerequisites.size()
+Space Complexity: O(n + m)
+*/
 ```
 
-### []()
+### [210. Course Schedule II](https://leetcode.com/problems/course-schedule-ii/)
+
+#### tag - 好题，第一次学习环检测和拓扑排序，直接根据 207. Course Schedule 里的思路拓展一下就行
+
+#### dfs
 
 ```cpp
+class Solution {
+private:
+    void dfs(std::vector<std::vector<int>>& graph,
+             std::vector<int>& res,
+             std::vector<bool>& onPath,
+             std::vector<bool>& visited,
+             bool& canFinish,
+             int cur) {
+        if (!canFinish) {
+            return;
+        }
 
+        if (onPath[cur]) {
+            canFinish = false;
+            return;
+        }
+
+        if (visited[cur]) {
+            return;
+        }
+
+        onPath[cur] = true;
+        visited[cur] = true;
+
+        for (const auto neighbor : graph[cur]) {
+            dfs(graph, res, onPath, visited, canFinish, neighbor);
+        }
+
+        onPath[cur] = false;
+
+        res.push_back(cur);
+    }
+
+public:
+    vector<int> findOrder(int numCourses, vector<vector<int>>& prerequisites) {
+        // edge case
+        if (numCourses < 0) {
+            return {};
+        }
+
+        // build an adjacency list
+        std::vector<std::vector<int>> graph(numCourses);
+        for (const auto& prerequisite : prerequisites) {
+            auto a = prerequisite.front();
+            auto b = prerequisite.back();
+
+            graph[b].push_back(a);
+        }
+
+        std::vector<int> res;
+        std::vector<bool> onPath(numCourses, false);
+        std::vector<bool> visited(numCourses, false);
+        bool canFinish = true;
+
+        for (int i = 0; i < numCourses; ++i) {
+            dfs(graph, res, onPath, visited, canFinish, i);
+            if (!canFinish) {
+                return {};
+            }
+        }
+
+        std::reverse(res.begin(), res.end());
+
+        return res;
+    }
+};
+
+/*
+Time Complexity: O(n + m), where n is numCourses, m is prerequisites.size()
+Space Complexity: O(n + m)
+*/
 ```
 
-### []()
+#### bfs
 
 ```cpp
+class Solution {
+public:
+    vector<int> findOrder(int numCourses, vector<vector<int>>& prerequisites) {
+        // edge case
+        if (numCourses < 0) {
+            return {};
+        }
 
+        // build an adjacency list
+        std::vector<std::vector<int>> graph(numCourses);
+        std::vector<int> indegree(numCourses, 0);
+
+        for (const auto& prerequisite : prerequisites) {
+            auto a = prerequisite.front();
+            auto b = prerequisite.back();
+
+            graph[b].push_back(a);
+            ++indegree[a];
+        }
+
+        std::queue<int> q;
+        for (int i = 0; i < numCourses; ++i) {
+            if (indegree[i] == 0) {
+                q.push(i);
+            }
+        }
+
+        std::vector<int> res;
+
+        while (!q.empty()) {
+            auto cur = q.front();
+            q.pop();
+
+            res.push_back(cur);
+
+            for (const auto neighbor : graph[cur]) {
+                --indegree[neighbor];
+
+                if (indegree[neighbor] == 0) {
+                    q.push(neighbor);
+                }
+            }
+        }
+
+        if (res.size() != numCourses) {
+            return {};
+        }
+
+        return res;
+    }
+};
+
+/*
+Time Complexity: O(n + m), where n is numCourses, m is prerequisites.size()
+Space Complexity: O(n + m)
+*/
 ```
 
-### []()
+### [269. Alien Dictionary](https://leetcode.com/problems/alien-dictionary/)
+
+#### tag - 这题难点是如何构建 graph，太复杂了，edge case 太多，需要注意下
 
 ```cpp
+class Solution {
+public:
+    string alienOrder(vector<string>& words) {
+        // edge case
+        if (words.empty()) {
+            return "";
+        }
 
+        // build an adjacency list
+        std::vector<std::unordered_set<char>> graph(26);
+        std::vector<int> indegree(26, 0);
+        std::unordered_set<char> letters;
+
+        for (const auto& word : words) {
+            for (const auto ch : word) {
+                letters.insert(ch);
+            }
+        }
+
+        for (int i = 1; i < words.size(); ++i) {
+            const auto& prev = words[i - 1];
+            const auto& cur = words[i];
+
+            int len = std::min(prev.size(), cur.size());
+            int j = 0;
+
+            while (j < len && prev[j] == cur[j]) {
+                ++j;
+            }
+
+            if (j == len) {
+                if (prev.size() > cur.size()) {
+                    return "";
+                }
+                continue;
+            }
+
+            if (graph[prev[j] - 'a'].count(cur[j])) {
+                continue;
+            }
+
+            graph[prev[j] - 'a'].insert(cur[j]);
+            ++indegree[cur[j] - 'a'];
+        }
+
+        std::queue<char> q;
+        for (const auto ch : letters) {
+            if (indegree[ch - 'a'] == 0) {
+                q.push(ch);
+            }
+        }
+
+        std::string res;
+
+        while (!q.empty()) {
+            auto cur = q.front();
+            q.pop();
+
+            res.push_back(cur);
+
+            for (const auto neighbor : graph[cur - 'a']) {
+                --indegree[neighbor - 'a'];
+
+                if (indegree[neighbor - 'a'] == 0) {
+                    q.push(neighbor);
+                }
+            }
+        }
+
+        if (res.size() != letters.size()) {
+            return "";
+        }
+
+        return res;
+    }
+};
+
+/*
+Time Complexity: O(l + n * m + l + E), where n is words.size(), m is average size of word, l is letters.size()
+Space Complexity: O(l + E)
+*/
 ```
 
-### []()
+### [1136. Parallel Courses](https://leetcode.com/problems/parallel-courses/)
+
+#### tag - dfs 方法推荐掌握，感觉自己对 Top-down Dynamic Programming 的题目不是太熟悉，需要多加练习
+
+#### Memoized DFS, Top-down Dynamic Programming
 
 ```cpp
+class Solution {
+private:
+    void dfs(std::vector<std::vector<int>>& graph,
+             std::vector<bool>& onPath,
+             std::vector<int>& memo,
+             bool& canFinish,
+             int cur) {
+        if (!canFinish) {
+            return;
+        }
 
+        if (onPath[cur]) {
+            canFinish = false;
+            return;
+        }
+
+        if (memo[cur] != 1) {
+            return;
+        }
+
+        onPath[cur] = true;
+
+        for (const auto neighbor : graph[cur]) {
+            dfs(graph, onPath, memo, canFinish, neighbor);
+            memo[cur] = std::max(memo[cur], memo[neighbor] + 1);
+        }
+
+        onPath[cur] = false;
+    }
+
+public:
+    int minimumSemesters(int n, vector<vector<int>>& relations) {
+        // edge case
+        if (n <= 0) {
+            return -1;
+        }
+
+        // build an directed adjacency list
+        std::vector<std::vector<int>> graph(n + 1);
+
+        for (const auto& relation : relations) {
+            const auto prevCourse = relation.front();
+            const auto nextCourse = relation.back();
+
+            graph[prevCourse].push_back(nextCourse);
+        }
+
+        int maxSteps = 0;
+        std::vector<bool> onPath(n + 1, false);
+        std::vector<int> memo(n + 1, 1);
+        bool canFinish = true;
+
+        for (int i = 1; i <= n; ++i) {
+            dfs(graph, onPath, memo, canFinish, i);
+
+            if (!canFinish) {
+                return -1;
+            }
+
+            maxSteps = std::max(maxSteps, memo[i]);
+        }
+
+        return maxSteps;
+    }
+};
 ```
 
-### []()
+#### bfs
 
 ```cpp
+class Solution {
+public:
+    int minimumSemesters(int n, vector<vector<int>>& relations) {
+        // edge case
+        if (n <= 0) {
+            return -1;
+        }
 
+        // build an directed adjacency list
+        std::vector<std::vector<int>> graph(n + 1);
+        std::vector<int> indegree(n + 1, 0);
+
+        for (const auto& relation : relations) {
+            const auto prevCourse = relation.front();
+            const auto nextCourse = relation.back();
+
+            graph[prevCourse].push_back(nextCourse);
+            ++indegree[nextCourse];
+        }
+
+        std::queue<int> q;
+        for (int i = 1; i <= n; ++i) {
+            if (indegree[i] == 0) {
+                q.push(i);
+            }
+        }
+
+        int steps = 0;
+        int count = 0;
+
+        while (!q.empty()) {
+            auto size = q.size();
+
+            while (size--) {
+                auto cur = q.front();
+                q.pop();
+
+                ++count;
+
+                for (const auto neighbor : graph[cur]) {
+                    --indegree[neighbor];
+
+                    if (indegree[neighbor] == 0) {
+                        q.push(neighbor);
+                    }
+                }
+            }
+
+            ++steps;
+        }
+
+        if (count != n) {
+            return -1;
+        }
+
+        return steps;
+    }
+};
 ```
 
-### []()
+### [2050. Parallel Courses III](https://leetcode.com/problems/parallel-courses-iii/)
+
+#### tag - 好题，Topological Sort (Kahn's Algorithm) + DP 的组合，需要多联系
 
 ```cpp
+class Solution {
+public:
+    int minimumTime(int n, vector<vector<int>>& relations, vector<int>& time) {
+        // build a directed adjacency list
+        std::vector<std::vector<int>> graph(n + 1);
+        std::vector<int> indegree(n + 1, 0);
+        // dp[i] represents minimum number of months needed to complete course i
+        // dp[i] = std::max(dp[j], dp[k], ...) + time[i - 1]
+        std::vector<int> dp(n + 1, 0);
 
+        for (const auto& relation : relations) {
+            const auto prevCourse = relation.front();
+            const auto nextCourse = relation.back();
+
+            graph[prevCourse].push_back(nextCourse);
+            ++indegree[nextCourse];
+        }
+
+        std::queue<int> q;
+        for (int i = 1; i <= n; ++i) {
+            if (indegree[i] == 0) {
+                q.push(i);
+                dp[i] = time[i - 1];
+            }
+        }
+
+        int minMonths = 0;
+        int count = 0;
+
+        while (!q.empty()) {
+            auto cur = q.front();
+            q.pop();
+
+            ++count;
+            minMonths = std::max(minMonths, dp[cur]);
+
+            for (const auto neighbor : graph[cur]) {
+                dp[neighbor] = std::max(dp[neighbor], dp[cur] + time[neighbor - 1]);
+
+                --indegree[neighbor];
+                if (indegree[neighbor] == 0) {
+                    q.push(neighbor);
+                }
+            }
+        }
+
+        if (count != n) {
+            return -1;
+        }
+
+        return minMonths;
+    }
+};
 ```
 
-### []()
+### [875. Koko Eating Bananas](https://leetcode.com/problems/koko-eating-bananas/)
+
+#### tag - 核心思想不是在数组中二分查找某个元素，而是在所有可能的答案中，二分查找满足条件的最小值。而且要非常注意二分查找的边界，比如 left < right 和 left <= right 的区别
 
 ```cpp
+class Solution {
+private:
+    bool canFinish(const vector<int>& piles, int h, int k) {
+        int totalHours = 0;
 
+        for (const auto pile : piles) {
+            int upperBoundHours = (pile + k - 1) / k;
+            totalHours += upperBoundHours;
+        }
+
+        return totalHours <= h;
+    }
+
+public:
+    int minEatingSpeed(vector<int>& piles, int h) {
+        // edge case
+        if (piles.empty() || h <= 0) {
+            return -1;
+        }
+
+        const int n = piles.size();
+        
+        int left = 1;
+        int right = *std::max_element(piles.begin(), piles.end());
+
+        while (left < right) {
+            int mid = left + (right - left) / 2;
+
+            if (canFinish(piles, h, mid)) {
+                right = mid;
+            } else {
+                left = mid + 1;
+            }
+        }
+
+        return left;
+    }
+};
+```
+
+### [1231. Divide Chocolate](https://leetcode.com/problems/divide-chocolate/)
+
+#### tag - 这题的闭区间收敛和 875. Koko Eating Bananas 不一样，mid 要取上界，需要十分注意，并且处理时间复杂度的时候千万别忘了二分查找的对数性质。在 while (left < right) 的闭区间收敛模板中：保留左边界为 mid，中点就向右偏。保留右边界为 mid，中点就向左偏。以后写任何二分查找，只要不确定边界是否正确，就代入 left = 5, right = 6，检查两个分支是否都能缩小区间。这是非常实用的面试自检技巧。
+
+```cpp
+class Solution {
+private:
+    bool canDivide(const vector<int>& sweetness, int k, int totalSweet) {
+        int curSum = 0;
+        int pieces = 0;
+
+        for (const auto sweet : sweetness) {
+            curSum += sweet;
+            if (curSum >= totalSweet) {
+                curSum = 0;
+                ++pieces;
+            }
+        }
+
+        return pieces >= k + 1;
+    }
+
+public:
+    int maximizeSweetness(vector<int>& sweetness, int k) {
+        // edge case
+        if (sweetness.empty() || k < 0) {
+            return -1;
+        }
+        
+        int sum = 0;
+        for (const auto sweet : sweetness) {
+            sum += sweet;
+        }
+
+        int left = *std::min_element(sweetness.begin(), sweetness.end());
+        int right = sum / (k + 1);
+
+        while (left < right) {
+            int mid = left + (right - left + 1) / 2;
+
+            if (canDivide(sweetness, k, mid)) {
+                left = mid;
+            } else {
+                right = mid - 1;
+            }
+        }
+
+        return left;
+    }
+};
+
+/*
+Time Complexity: O(n + log(right - left) * n), where n is sweetness.size()
+Space Complexity: O(1)
+*/
+```
+
+### [2115. Find All Possible Recipes from Given Supplies](https://leetcode.com/problems/find-all-possible-recipes-from-given-supplies/)
+
+#### tag - 如何区分出这是一道拓扑排序的题很重要。另外，构建图的时候方向不要搞混了，是 ingredient -> recipe，而不是 recipe -> ingredient
+
+```cpp
+class Solution {
+public:
+    vector<string> findAllRecipes(vector<string>& recipes, vector<vector<string>>& ingredients, vector<string>& supplies) {
+        // edge case
+        if (recipes.empty() || ingredients.empty() || supplies.empty()) {
+            return {};
+        }
+
+        const int n = recipes.size();
+
+        // build a directed adjacency list
+        std::unordered_map<std::string, std::unordered_set<std::string>> graph;
+        std::unordered_map<std::string, int> indegree;
+
+        for (int i = 0; i < n; ++i) {
+            const auto& recipe = recipes[i];
+            const auto& ingredientsVec = ingredients[i];
+
+            for (const auto& ingredient : ingredientsVec) {
+                graph[ingredient].insert(recipe);
+                ++indegree[recipe];
+            }
+        }
+
+        std::queue<std::string> q;
+        for (const auto& supply : supplies) {
+            q.push(supply);
+        }
+
+        std::vector<std::string> res;
+
+        while (!q.empty()) {
+            auto cur = q.front();
+            q.pop();
+
+            for (const auto& neighbor : graph[cur]) {
+                --indegree[neighbor];
+
+                if (indegree[neighbor] == 0) {
+                    res.push_back(neighbor);
+                    q.push(neighbor);
+                }
+            }
+        }
+
+        return res;
+    }
+};
+
+/*
+Input: recipes = ["bread","sandwich"], ingredients = [["yeast","flour"],["bread","meat"]], supplies = ["yeast","flour","meat"]
+
+yeast -> bread
+flour -> bread
+
+bread -> sandwich
+meat -> sandwich
+
+Time Complexity: O(V + E), where V is recipes.size() + supplies.size(), E is total number of dependencies
+Space Complexity: O(V + E)
+*/
+```
+
+### [444. Sequence Reconstruction](https://leetcode.com/problems/sequence-reconstruction/)
+
+#### tag - 好题，这道题可以通过判断每层的 size 是否等于 1 来做。
+
+```cpp
+class Solution {
+public:
+    bool sequenceReconstruction(vector<int>& nums, vector<vector<int>>& sequences) {
+        // edge case
+        if (nums.empty() || sequences.empty()) {
+            return false;
+        }
+
+        const int n = nums.size();
+
+        // build a directed adjacency list
+        std::vector<std::unordered_set<int>> graph(n + 1);
+        std::vector<int> indegree(n + 1);
+
+        for (const auto& sequence : sequences) {
+            if (sequence.size() <= 1) {
+                continue;
+            }
+
+            for (int i = 1; i < sequence.size(); ++i) {
+                auto prev = sequence[i - 1];
+                auto cur = sequence[i];
+
+                if (graph[prev].count(cur)) {
+                    continue;
+                }
+
+                graph[prev].insert(cur);
+                ++indegree[cur];
+            }
+        }
+
+        std::queue<int> q;
+        for (int i = 1; i <= n; ++i) {
+            if (indegree[i] == 0) {
+                q.push(i);
+            }
+        }
+
+        int i = 0;
+
+        while (!q.empty()) {
+            auto size = q.size();
+
+            if (size != 1) {
+                return false;
+            }
+
+            while (size--) {
+                auto cur = q.front();
+                q.pop();
+
+                if (cur != nums[i++]) {
+                    return false;
+                }
+
+                for (const auto neighbor : graph[cur]) {
+                    --indegree[neighbor];
+
+                    if (indegree[neighbor] == 0) {
+                        q.push(neighbor);
+                    }
+                }
+            }
+        }
+
+        return i == n;
+    }
+};
+
+/*
+Time Complexity: O(V + L + E), where V is n, L is sequences.size(), E is total number of dependencies
+Space Complexity: O(V + E)
+
+Input: nums = [1,2,3], sequences = [[1,2],[1,3]]
+1 -> 2
+1 -> 3
+
+so there are two possible supersequences: [1,2,3] and [1,3,2]
+
+find a shortest possible supersequence that has only one topological sorting and is shortest
+*/
 ```
 
 ### []()
