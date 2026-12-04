@@ -13473,55 +13473,65 @@ Space Complexity: O(V + E + V + E) = O(V + E)
 
 ### [1514. Path with Maximum Probability](https://leetcode.com/problems/path-with-maximum-probability/)
 
-#### tag - 注意这道题要用 max heap，因为算的是 Maximum Probability，所以 pq 选择 min heap 还是 max heap 需要视情况而定，而且这道题可以在出堆时做 early return，当 end_node 第一次有效出堆时，就已经找到了最大成功概率
+#### tag - 注意这道题要用 max heap，因为算的是 Maximum Probability，所以 pq 选择 min heap 还是 max heap 需要视情况而定，而且这道题可以在出堆时做 early return，当 end_node 第一次有效出堆时，就已经找到了最大成功概率，注意是出堆
 
 ```cpp
 class Solution {
 public:
-    double maxProbability(int n, vector<vector<int>>& edges, vector<double>& succProb, int start_node, int end_node) {
+    double maxProbability(int n, vector<vector<int>>& edges, vector<double>& succProb, int startNode, int endNode) {
         // edge case
-        if (n < 0 || edges.size() != succProb.size()) {
+        if (n <= 0 || 
+            edges.size() != succProb.size() ||
+            startNode < 0 || startNode >= n ||
+            endNode < 0 || endNode >= n) {
             return 0;
         }
 
-        // build an undirected adjacency list
-        std::vector<std::vector<std::pair<int, double>>> graph(n);
-        for (int i = 0; i < edges.size(); ++i) {
-            const int a = edges[i][0];
-            const int b = edges[i][1];
-            const double succP = succProb[i];
+        using T = std::pair<int, double>;
 
-            graph[a].push_back({b, succP});
-            graph[b].push_back({a, succP});
+        // build an undirected adjacency list
+        std::vector<std::vector<T>> graph(n);
+        for (int i = 0; i < edges.size(); ++i) {
+            const auto a = edges[i].front();
+            const auto b = edges[i].back();
+            const auto prob = succProb[i];
+            
+            graph[a].push_back({b, prob});
+            graph[b].push_back({a, prob});
         }
 
-        std::vector<double> prob(n, 0);
-        prob[start_node] = 1;
+        std::vector<double> probs(n, 0);
+        probs[startNode] = 1;
 
-        using T = std::pair<double, int>;
-        std::priority_queue<T, std::vector<T>, std::less<T>> pq; // max heap
-        pq.push({1, start_node});
+        auto cmp = [](const T& a, const T& b) {
+            return a.second < b.second;
+        };
+        std::priority_queue<T, std::vector<T>, decltype(cmp)> pq(cmp);
+        pq.push({startNode, 1});
 
         while (!pq.empty()) {
-            auto [curSuccP, curNode] = pq.top();
+            auto [cur, curProb] = pq.top();
             pq.pop();
 
-            if (curSuccP < prob[curNode]) {
+            if (curProb < probs[cur]) {
                 continue;
             }
 
-            for (const auto& [neighbor, succP] : graph[curNode]) {
-                auto newSuccP = curSuccP * succP;
+            if (cur == endNode) {
+                return probs[cur];
+            }
 
-                // relaxation
-                if (newSuccP > prob[neighbor]) {
-                    prob[neighbor] = newSuccP;
-                    pq.push({newSuccP, neighbor});
+            for (const auto& [neighbor, nrighborProb] : graph[cur]) {
+                auto newProb = curProb * nrighborProb;
+
+                if (newProb > probs[neighbor]) {
+                    probs[neighbor] = newProb;
+                    pq.push({neighbor, newProb});
                 }
             }
         }
 
-        return prob[end_node];
+        return 0;
     }
 };
 
@@ -14949,6 +14959,713 @@ find a shortest possible supersequence that has only one topological sorting and
 */
 ```
 
+### [843. Guess the Word](https://leetcode.com/problems/guess-the-word/)
+
+#### tag - 好题，思路很新奇，第一次遇到 minimax 的题目，建议直接背思路
+
+```cpp
+/**
+ * // This is the Master's API interface.
+ * // You should not implement it, or speculate about its implementation
+ * class Master {
+ *   public:
+ *     int guess(string word);
+ * };
+ */
+class Solution {
+private:
+    int match(const std::string& a, const std::string& b) {
+        if (a.size() != b.size()) {
+            return 0;
+        }
+
+        int count = 0;
+
+        for (int i = 0; i < 6; ++i) {
+            if (a[i] == b[i]) {
+                ++count;
+            }
+        }
+
+        return count;
+    }
+
+    std::string getBestPivot(const std::vector<std::string>& candidates) {
+        std::string bestPivot;
+        int minMatches = INT_MAX;
+
+        for (const auto& pivot : candidates) {
+            std::vector<int> buckets(7, 0);
+
+            for (const auto& word : candidates) {
+                int matches = match(pivot, word);
+                ++buckets[matches];
+            }
+
+            int maxMatchesOfThisCandidate = *std::max_element(buckets.begin(), buckets.end());
+
+            if (maxMatchesOfThisCandidate < minMatches) {
+                bestPivot = pivot;
+                minMatches = maxMatchesOfThisCandidate;
+            }
+        }
+
+        return bestPivot;
+    }
+
+public:
+    void findSecretWord(vector<string>& words, Master& master) {
+        // edge case
+        if (words.empty()) {
+            return;
+        }
+
+        std::vector<std::string> candidates = words;
+
+        while (!candidates.empty()) {
+            auto pivot = getBestPivot(candidates);
+
+            int matches = master.guess(pivot);
+            if (matches == 6) {
+                return;
+            }
+
+            std::vector<std::string> newCandidates;
+
+            for (const auto& word : candidates) {
+                if (match(word, pivot) == matches) {
+                    newCandidates.push_back(word);
+                }
+            }
+
+            candidates = std::move(newCandidates);
+        }
+    }
+};
+```
+
+### [1002. Find Common Characters](https://leetcode.com/problems/find-common-characters/)
+
+#### tag - 好题，思路很新奇，我很喜欢
+
+```cpp
+class Solution {
+public:
+    vector<string> commonChars(vector<string>& words) {
+        // edge case
+        if (words.empty()) {
+            return {};
+        }
+
+        std::vector<int> minFreq(26, INT_MAX);
+
+        for (const auto& word : words) {
+            std::vector<int> freq(26, 0);
+
+            for (const auto ch : word) {
+                ++freq[ch - 'a'];
+            }
+
+            for (int i = 0; i < 26; ++i) {
+                minFreq[i] = std::min(minFreq[i], freq[i]);
+            }
+        }
+        
+        std::vector<std::string> res;
+
+        for (int i = 0; i < 26; ++i) {
+            int count = minFreq[i];
+            while (count--) {
+                res.push_back(std::string(1, 'a' + i));
+            }
+        }
+
+        return res;
+    }
+};
+
+/*
+Time Complexity: O(n * m), where n is words.size(), m is the average size of word
+Space Complexity: O(1)
+
+"bella"
+b: 1
+e: 1
+l: 2
+a: 1
+
+"label"
+b: 1
+e: 1
+l: 2
+a: 1
+
+"roller"
+b: 0
+e: 1
+l: 2
+a: 0
+r: 2
+o: 1
+*/
+```
+
+### [1170. Compare Strings by Frequency of the Smallest Character](https://leetcode.com/problems/compare-strings-by-frequency-of-the-smallest-character/)
+
+#### tag - 学习了如何使用 std::upper_bound 以及如何手写 binary search
+
+#### std::upper_bound
+
+```cpp
+class Solution {
+private:
+    int getFrequency(const std::string& s) {
+        if (s.empty()) {
+            return 0;
+        }
+
+        char minCh = s[0];
+        int freq = 0;
+
+        for (const auto ch : s) {
+            if (ch < minCh) {
+                minCh = ch;
+                freq = 1;
+            } else if (ch == minCh) {
+                ++freq;
+            }
+        }
+
+        return freq;
+    }
+
+public:
+    vector<int> numSmallerByFrequency(vector<string>& queries, vector<string>& words) {
+        // edge case
+        if (queries.empty() || words.empty()) {
+            return {};
+        }
+
+        const int n = words.size();
+
+        std::vector<int> wordsFreq(n);
+        for (int i = 0; i < n; ++i) {
+            wordsFreq[i] = getFrequency(words[i]);
+        }
+
+        std::sort(wordsFreq.begin(), wordsFreq.end());
+
+        std::vector<int> res;
+
+        for (const auto& query : queries) {
+            int freq = getFrequency(query);
+
+            auto it = std::upper_bound(wordsFreq.begin(), wordsFreq.end(), freq);
+
+            res.push_back(wordsFreq.end() - it);
+        }
+
+        return res;
+    }
+};
+```
+
+#### binary search
+
+```cpp
+class Solution {
+private:
+    int getFrequency(const std::string& s) {
+        if (s.empty()) {
+            return 0;
+        }
+
+        char minCh = s[0];
+        int freq = 0;
+
+        for (const auto ch : s) {
+            if (ch < minCh) {
+                minCh = ch;
+                freq = 1;
+            } else if (ch == minCh) {
+                ++freq;
+            }
+        }
+
+        return freq;
+    }
+
+public:
+    vector<int> numSmallerByFrequency(vector<string>& queries, vector<string>& words) {
+        // edge case
+        if (queries.empty() || words.empty()) {
+            return {};
+        }
+
+        const int n = words.size();
+
+        std::vector<int> wordsFreq(n);
+        for (int i = 0; i < n; ++i) {
+            wordsFreq[i] = getFrequency(words[i]);
+        }
+
+        std::sort(wordsFreq.begin(), wordsFreq.end());
+
+        std::vector<int> res;
+
+        for (const auto& query : queries) {
+            int freq = getFrequency(query);
+
+            int left = 0;
+            int right = wordsFreq.size();
+
+            while (left < right) {
+                int mid = left + (right - left) / 2;
+
+                if (freq >= wordsFreq[mid]) {
+                    left = mid + 1;
+                } else {
+                    right = mid;
+                }
+            }
+
+            res.push_back(wordsFreq.size() - left);
+        }
+
+        return res;
+    }
+};
+```
+
+### [560. Subarray Sum Equals K](https://leetcode.com/problems/subarray-sum-equals-k/)
+
+#### tag - 好题，prefix + hashmap 需要掌握
+
+#### brute force
+
+```cpp
+class Solution {
+public:
+    int subarraySum(vector<int>& nums, int k) {
+        // edge case
+        if (nums.empty()) {
+            return 0;
+        }
+
+        const int n = nums.size();
+        int count = 0;
+
+        for (int i = 0; i < n; ++i) {
+            int sum = 0;
+
+            for (int j = i; j < n; ++j) {
+                sum += nums[j];
+                if (sum == k) {
+                    ++count;
+                }
+            }
+        }
+
+        return count;
+    }
+};
+
+/*
+Time Complexity: O(n * n)
+Space Complexity: O(1)
+*/
+```
+
+#### prefix + hashmap
+
+```cpp
+class Solution {
+public:
+    int subarraySum(vector<int>& nums, int k) {
+        // edge case
+        if (nums.empty()) {
+            return 0;
+        }
+
+        std::unordered_map<int, int> prefix2Count;
+        prefix2Count[0] = 1;
+        
+        int preSum = 0;
+        int res = 0;
+
+        for (const auto num : nums) {
+            preSum += num;
+            auto target = preSum - k;
+
+            res += prefix2Count[target];
+
+            ++prefix2Count[preSum];
+        }
+
+        return res;
+    }
+};
+
+/*
+Time Complexity: O(n), where n is nums.size()
+Space Complexity: O(n)
+
+prefix[i] represents the prefix sum of the first i elements in num
+prefix[right + 1] - prefix[left] = k
+prefix[left] = prefix[right + 1] - k
+
+nums = [1,1,1], k = 2
+1th loop: preSum = 1, target = -1, prefix2Count = {{0, 1}, {-1, 0}, {1, 1}}, res = 0
+2nd loop: preSum = 2, target = 0, prefix2Count = {{0, 1}, {-1, 0}, {1, 1}, {2, 1}}, res = 1
+3rd loop: preSum = 3, target = 1, prefix2Count = {{0, 1}, {-1, 0}, {1, 1}, {2, 1}, {3, 1}}, res = 2
+*/
+```
+
+### [212. Word Search II](https://leetcode.com/problems/word-search-ii/)
+
+#### tag - 第一次接触 trie，还需要多加练习
+
+#### TLE
+
+```cpp
+class Solution {
+private:
+    static inline const std::vector<std::pair<int, int>> directions = {
+        {1, 0},
+        {-1, 0},
+        {0, 1},
+        {0, -1},
+    };
+
+    void backtrack(std::vector<std::vector<char>>& board, 
+                   const std::string& word,
+                   int i,
+                   int j,
+                   int startIndex,
+                   bool& isFound) {
+        // collect result
+        if (startIndex == word.size() - 1) {
+            isFound = true;
+            return;
+        }
+
+        const int m = board.size();
+        const int n = board[0].size();
+
+        for (const auto& [dx, dy] : directions) {
+            int x = i + dx;
+            int y = j + dy;
+
+            if (x < 0 || x >= m || 
+                y < 0 || y >= n) {
+                continue;
+            }
+
+            if (board[x][y] != word[startIndex + 1]) {
+                continue;
+            }
+
+            // make a decision
+            auto originalChar = board[x][y];
+            board[x][y] = '#';
+
+            backtrack(board, word, x, y, startIndex + 1, isFound);
+
+            // cancel decision
+            board[x][y] = originalChar;
+
+            if (isFound) {
+                break;
+            }
+        }
+    }
+
+public:
+    vector<string> findWords(vector<vector<char>>& board, vector<string>& words) {
+        // edge case
+        if (board.empty() || board[0].empty() || words.empty()) {
+            return {};
+        }
+
+        const int m = board.size();
+        const int n = board[0].size();
+
+        std::unordered_set<std::string> res;
+
+        for (const auto& word : words) {
+            if (word.empty()) {
+                continue;
+            }
+
+            bool isFound = false;
+
+            for (int i = 0; i < m && !isFound; ++i) {
+                for (int j = 0; j < n && !isFound; ++j) {
+                    if (board[i][j] != word[0]) {
+                        continue;
+                    }
+
+                    // make a decision
+                    auto originalChar = board[i][j];
+                    board[i][j] = '#';
+
+                    backtrack(board, word, i, j, 0, isFound);
+
+                    // cancel decision
+                    board[i][j] = originalChar;
+
+                    if (isFound) {
+                        res.insert(word);
+                    }
+                }
+            }
+        }
+
+        return std::vector(res.begin(), res.end());
+    }
+};
+```
+
+#### Trie
+
+```cpp
+class Solution {
+private:
+    struct TrieNode {
+        std::vector<TrieNode*> children = std::vector<TrieNode*>(26, nullptr);
+        std::string word;
+    };
+
+    static inline const std::vector<std::pair<int, int>> directions = {
+        {1, 0},
+        {-1, 0},
+        {0, 1},
+        {0, -1},
+    };
+
+    void insert(TrieNode* root, const std::string& word) {
+        auto node = root;
+
+        for (const auto& ch : word) {
+            int index = ch - 'a';
+
+            if (!node->children[index]) {
+                node->children[index] = new TrieNode();
+            }
+
+            node = node->children[index];
+        }
+
+        node->word = word;
+    }
+
+    void backtrack(std::vector<std::vector<char>>& board, 
+                   TrieNode* parent,
+                   int i,
+                   int j,
+                   std::vector<std::string>& res) {
+        auto ch = board[i][j];
+
+        if (ch == '#') {
+            return;
+        }
+
+        auto node = parent->children[ch - 'a'];
+
+        if (!node) {
+            return;
+        }
+
+        // collect result
+        if (!node->word.empty()) {
+            res.push_back(node->word);
+            node->word.clear();
+        }
+
+        const int m = board.size();
+        const int n = board[0].size();
+
+        for (const auto& [dx, dy] : directions) {
+            int x = i + dx;
+            int y = j + dy;
+
+            if (x < 0 || x >= m || 
+                y < 0 || y >= n) {
+                continue;
+            }
+
+            if (board[x][y] == '#') {
+                continue;
+            }
+
+            // make a decision
+            board[i][j] = '#';
+
+            backtrack(board, node, x, y, res);
+
+            // cancel decision
+            board[i][j] = ch;
+        }
+    }
+
+public:
+    vector<string> findWords(vector<vector<char>>& board, vector<string>& words) {
+        // edge case
+        if (board.empty() || board[0].empty() || words.empty()) {
+            return {};
+        }
+
+        const int m = board.size();
+        const int n = board[0].size();
+
+        TrieNode* root = new TrieNode();
+        for (const auto& word : words) {
+            insert(root, word);
+        }
+
+        std::vector<std::string> res;
+
+        for (int i = 0; i < m; ++i) {
+            for (int j = 0; j < n; ++j) {
+                backtrack(board, root, i, j, res);
+            }
+        }
+
+        return res;
+    }
+};
+```
+
+### [227. Basic Calculator II](https://leetcode.com/problems/basic-calculator-ii/)
+
+#### tag - 很难理解，需要多做
+
+#### stack
+
+```cpp
+class Solution {
+public:
+    int calculate(string s) {
+        // edge case
+        if (s.empty()) {
+            return 0;
+        }
+
+        const int n = s.size();
+
+        std::stack<int> stk;
+        int res = 0;
+        int num = 0;
+        char prevOp = '+';
+
+        for (int i = 0; i < n; ++i) {
+            auto ch = s[i];
+
+            if (std::isdigit(ch)) {
+                num = num * 10 + (ch - '0');
+            }
+
+            if ((!std::isdigit(ch) && ch != ' ') || i == n - 1) {
+                if (prevOp == '+') {
+                    stk.push(num);
+                } else if (prevOp == '-') {
+                    stk.push(-num);
+                } else if (prevOp == '*') {
+                    auto prev = stk.top();
+                    stk.pop();
+                    stk.push(prev * num);
+                } else if (prevOp == '/') {
+                    auto prev = stk.top();
+                    stk.pop();
+                    stk.push(prev / num);
+                }
+
+                prevOp = ch;
+                num = 0;
+            }
+        }
+
+        while (!stk.empty()) {
+            res += stk.top();
+            stk.pop();
+        }
+
+        return res;
+    }
+};
+```
+
+#### 直接用两个数存
+
+```cpp
+class Solution {
+public:
+    int calculate(string s) {
+        // edge case
+        if (s.empty()) {
+            return 0;
+        }
+
+        const int n = s.size();
+
+        int res = 0;
+        int last = 0;
+        int num = 0;
+        char prevOp = '+';
+
+        for (int i = 0; i < n; ++i) {
+            const auto ch = s[i];
+
+            if (std::isdigit(ch)) {
+                num = num * 10 + (ch - '0');
+            }
+            
+            if ((!std::isdigit(ch) && ch != ' ') || i == (n - 1)) {
+                if (prevOp == '+') {
+                    res += last;
+                    last = num;
+                } else if (prevOp == '-') {
+                    res += last;
+                    last = -num;
+                } else if (prevOp == '*') {
+                    last *= num;
+                } else if (prevOp == '/') {
+                    last /= num;
+                }
+
+                prevOp = ch;
+                num = 0;
+            }
+        }
+
+        return res += last;
+    }
+};
+```
+
+### []()
+
+```cpp
+
+```
+
+### []()
+
+```cpp
+
+```
+
+### []()
+
+```cpp
+
+```
+
+### []()
+
+```cpp
+
+```
 ### []()
 
 ```cpp
@@ -14978,7 +15695,35 @@ find a shortest possible supersequence that has only one topological sorting and
 ```cpp
 
 ```
+### []()
 
+```cpp
+
+```
+
+### []()
+
+```cpp
+
+```
+
+### []()
+
+```cpp
+
+```
+
+### []()
+
+```cpp
+
+```
+
+### []()
+
+```cpp
+
+```
 ### []()
 
 ```cpp
