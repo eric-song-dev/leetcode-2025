@@ -15643,29 +15643,256 @@ public:
 };
 ```
 
-### []()
+### [787. Cheapest Flights Within K Stops](https://leetcode.com/problems/cheapest-flights-within-k-stops/)
+
+#### tag - 好题，第一次接触 Bellman-Ford，需要多做。一句话记忆：读旧数组，写新数组，保证每一轮最多扩展一条边。
 
 ```cpp
+class Solution {
+public:
+    int findCheapestPrice(int n, vector<vector<int>>& flights, int src, int dst, int k) {
+        std::vector<int> dist(n, INT_MAX);
+        dist[src] = 0;
 
+        for (int i = 0; i <= k; ++i) {
+            auto next = dist;
+
+            for (const auto& flight : flights) {
+                const auto from = flight[0];
+                const auto to = flight[1];
+                const auto price = flight[2];
+
+                if (dist[from] == INT_MAX) {
+                    continue;
+                }
+
+                next[to] = std::min(next[to], dist[from] + price);
+            }
+
+            dist = std::move(next);
+        }
+
+        return dist[dst] == INT_MAX ? -1 : dist[dst];
+    }
+};
+
+/*
+Time Complexity: O(k * (n + m)), where m is flights.size()
+Space Complexity: O(n)
+*/
 ```
 
-### []()
+### [329. Longest Increasing Path in a Matrix](https://leetcode.com/problems/longest-increasing-path-in-a-matrix/)
+
+#### tag - dfs + memorization, 思路很巧妙，我很喜欢这道题。memo[i][j] represents the longest increasing path starting from [i, j], including [i, j] itself
 
 ```cpp
+class Solution {
+private:
+    static inline const std::vector<std::pair<int, int>> directions = {
+        {1, 0},
+        {-1, 0},
+        {0, 1},
+        {0, -1},
+    };
 
+    void dfs(const vector<vector<int>>& matrix,
+             std::vector<std::vector<int>>& memo,
+             int i, int j,
+             int& res) {
+        if (memo[i][j] != 0) {
+            return;
+        }
+
+        memo[i][j] = 1;
+        
+        const int m = matrix.size();
+        const int n = matrix[0].size();
+
+        for (const auto& [dx, dy] : directions) {
+            int x = i + dx;
+            int y = j + dy;
+
+            if (x < 0 || x >= m ||
+                y < 0 || y >= n) {
+                continue;
+            }
+
+            if (matrix[x][y] <= matrix[i][j]) {
+                continue;
+            }
+
+            dfs(matrix, memo, x, y, res);
+
+            memo[i][j] = std::max(memo[i][j], 1 + memo[x][y]);
+        }
+
+        res = std::max(res, memo[i][j]);
+    }
+
+public:
+    int longestIncreasingPath(vector<vector<int>>& matrix) {
+        // edge case
+        if (matrix.empty() || matrix[0].empty()) {
+            return 0;
+        }
+
+        const int m = matrix.size();
+        const int n = matrix[0].size();
+
+        // memo[i][j] represents the longest increasing path starting from [i, j], including [i, j] itself
+        std::vector<std::vector<int>> memo(m, std::vector<int>(n, 0));
+        int res = 0;
+
+        for (int i = 0; i < m; ++i) {
+            for (int j = 0; j < n; ++j) {
+                dfs(matrix, memo, i, j, res);
+            }
+        }
+
+        return res;
+    }
+};
+
+/*
+Time Complexity: O(m * n)
+Space Complexity: O(m * n)
+*/
 ```
 
-### []()
+### [528. Random Pick with Weight](https://leetcode.com/problems/random-pick-with-weight/)
+
+#### tag - 好题，思路很新奇，然后如何使用 std::upper_bound 和 std::lower_bound 也要学习下。因为 STL 没有直接提供寻找最后一个小于等于 target 的函数，所以我们先找到第一个大于 target 的元素，再向左移动一位。
 
 ```cpp
+class Solution {
+private:
+    std::vector<int> prefix;
 
+public:
+    Solution(vector<int>& w) {
+        const int n = w.size();
+
+        // prefix[i] means the prefix sum of the first i elements
+        prefix.assign(n + 1, 0);
+        for (int i = 0; i < n; ++i) {
+            prefix[i + 1] = prefix[i] + w[i];
+        }
+    }
+    
+    int pickIndex() {
+        auto totalSum = prefix.back();
+
+        int randNum = rand() % totalSum;
+
+        // find the last element <= randNum
+        auto it = std::upper_bound(prefix.begin(), prefix.end(), randNum) - 1;
+
+        return it - prefix.begin();
+    }
+};
+
+/*
+Time Complexity: Solution: O(n), pickIndex: O(log(n))
+Space Complexity: O(n)
+
+w = [2, 1, 3]
+prefix = [0, 2, 3, 6]
+[0, 2), [2, 3), [3, 6)
+
+randNum = 3
+lower_bound: 2
+upper_bound: 3
+upper_bound - 1: 2
+
+randNum = 4
+lower_bound: 3
+upper_bound: 3
+upper_bound - 1: 2
+*/
+
+/**
+ * Your Solution object will be instantiated and called as such:
+ * Solution* obj = new Solution(w);
+ * int param_1 = obj->pickIndex();
+ */
 ```
 
-### []()
+### [1976. Number of Ways to Arrive at Destination](https://leetcode.com/problems/number-of-ways-to-arrive-at-destination/)
+
+#### tag - 好题，思路需要自己画图理解。更短则覆盖，相等则累加，更长则忽略。
 
 ```cpp
+class Solution {
+public:
+    int countPaths(int n, vector<vector<int>>& roads) {
+        // edge case
+        if (n <= 0) {
+            return -1;
+        }
 
+        using T = std::pair<int, long long>;
+
+        // build an undirected adjacency list
+        std::vector<std::vector<T>> graph(n);
+        for (const auto& road : roads) {
+            const auto u = road[0];
+            const auto v = road[1];
+            const auto time = road[2];
+
+            graph[u].push_back({v, time});
+            graph[v].push_back({u, time});
+        }
+
+        std::vector<long long> times(n, LLONG_MAX);
+        times[0] = 0;
+
+        std::vector<long long> ways(n, 0);
+        ways[0] = 1;
+
+        // min heap
+        auto cmp = [](const T& a, const T& b) {
+            return a.second > b.second;
+        };
+        std::priority_queue<T, std::vector<T>, decltype(cmp)> pq(cmp);
+        pq.push({0, 0});
+        
+        while (!pq.empty()) {
+            auto [cur, curTime] = pq.top();
+            pq.pop();
+
+            if (curTime > times[cur]) {
+                continue;
+            }
+
+            if (cur == n - 1) {
+                break;
+            }
+
+            for (const auto& [neighbor, neighborTime] : graph[cur]) {
+                auto newTime = curTime + neighborTime;
+                if (newTime < times[neighbor]) {
+                    times[neighbor] = newTime;
+                    ways[neighbor] = ways[cur];
+
+                    pq.push({neighbor, newTime});
+                } else if (newTime == times[neighbor]) {
+                    ways[neighbor] += ways[cur];
+                    ways[neighbor] %= (int)(1e9 + 7);
+                }
+            }
+        }
+
+        return ways[n - 1];
+    }
+};
+
+/*
+Time Complexity: O(V + E + E * log(E))
+Space Complexity: O(V + E)
+*/
 ```
+
 ### []()
 
 ```cpp
