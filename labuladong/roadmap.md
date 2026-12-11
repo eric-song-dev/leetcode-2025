@@ -2650,32 +2650,34 @@ public:
  * };
  */
 class Solution {
+private:
+    int getHeight(TreeNode* root, int& res) {
+        // base case
+        if (!root) {
+            return 0;
+        }
+
+        auto leftHeight = getHeight(root->left, res);
+        auto rightHeight = getHeight(root->right, res);
+
+        res = std::max(res, leftHeight + rightHeight);
+        return std::max(leftHeight, rightHeight) + 1;
+    }
+
 public:
     int diameterOfBinaryTree(TreeNode* root) {
         // edge case
-        if (!root) return 0;
+        if (!root) {
+            return 0;
+        }
 
         int res = 0;
-        maxDepth(root, res);
+
+        getHeight(root, res);
+
         return res;
     }
-
-    int maxDepth(TreeNode* node, int& res) {
-        // base case
-        if (!node) return 0;
-
-        auto leftDepth = maxDepth(node->left, res);
-        auto rightDepth = maxDepth(node->right, res);
-        
-        res = std::max(res, leftDepth + rightDepth);
-
-        return 1 + std::max(leftDepth, rightDepth);
-    }
 };
-
-/*
-the diameter passing through a node = left subtree depth + right subtree depth
-*/
 ```
 
 ### [104. Maximum Depth of Binary Tree](https://leetcode.com/problems/maximum-depth-of-binary-tree/)
@@ -7441,6 +7443,18 @@ Space Complexity: O(m * n)
 
 ```cpp
 class Solution {
+private:
+    static inline const std::vector<std::pair<int, int>> directions = {
+        {1, 0},
+        {1, 1},
+        {1, -1},
+        {-1, 0},
+        {-1, 1},
+        {-1, -1},
+        {0, 1},
+        {0, -1},
+    };
+
 public:
     int shortestPathBinaryMatrix(vector<vector<int>>& grid) {
         // edge case
@@ -7449,45 +7463,43 @@ public:
         }
 
         const int n = grid.size();
+
+        std::queue<std::pair<int, int>> q;
+        q.push({0, 0});
+        grid[0][0] = 1;
+
         int path = 1;
 
         if (n == 1) {
             return path;
         }
 
-        std::queue<std::pair<int, int>> q;
-        q.push({0, 0});
-        grid[0][0] = 1;
-        
         while (!q.empty()) {
             auto size = q.size();
 
             while (size--) {
-                auto current = q.front();
+                auto [i, j] = q.front();
                 q.pop();
 
-                static const std::vector<std::pair<int, int>> directions = {
-                    {0, 1}, {0, -1}, {1, 0}, {-1, 0},
-                    {1, 1}, {1, -1}, {-1, 1}, {-1, -1},
-                };
+                for (const auto& [dx, dy] : directions) {
+                    int x = i + dx;
+                    int y = j + dy;
 
-                for (const auto& direction : directions) {
-                    std::pair<int, int> next = {current.first + direction.first, current.second + direction.second};
-
-                    if (next.first < 0 || next.first >= n || next.second < 0 || next.second >= n) {
+                    if (x < 0 || x >= n ||
+                        y < 0 || y >= n) {
                         continue;
                     }
 
-                    if (grid[next.first][next.second] == 1) {
+                    if (grid[x][y] == 1) {
                         continue;
                     }
 
-                    if (next.first == (n - 1) && next.second == (n - 1)) {
+                    if (x == n - 1 && y == n - 1) {
                         return ++path;
                     }
 
-                    q.push(next);
-                    grid[next.first][next.second] = 1;
+                    q.push({x, y});
+                    grid[x][y] = 1;
                 }
             }
 
@@ -7499,8 +7511,8 @@ public:
 };
 
 /*
-Time Complexity: O(n*n*8) = O(n*n)
-Space Complexity: O(n*n)
+Time Complexity: O(n * n)
+Space Complexity: O(n * n)
 */
 ```
 
@@ -8766,22 +8778,22 @@ public:
 ```cpp
 class Solution {
 private:
-    std::vector<int> parent;
-    std::vector<int> size;
+    vector<int> parent;
+    vector<int> size;
 
     int find(int x) {
         if (x == parent[x]) {
             return x;
         }
 
-        int root = find(parent[x]);
-        parent[x] = root; // path compression
+        auto root = find(parent[x]);
+        parent[x] = root;
         return root;
     }
 
     bool unite(int a, int b) {
-        int rootA = find(a);
-        int rootB = find(b);
+        auto rootA = find(a);
+        auto rootB = find(b);
 
         if (rootA == rootB) {
             return false;
@@ -8801,40 +8813,34 @@ private:
 public:
     int findCircleNum(vector<vector<int>>& isConnected) {
         // edge case
-        if (isConnected.empty() || isConnected[0].empty() || isConnected.size() != isConnected[0].size()) {
-            return 0;
+        if (isConnected.empty() || isConnected.size() != isConnected[0].size()) {
+            return -1;
         }
 
         const int n = isConnected.size();
+        int count = n;
 
+        // initialize union find
         parent.resize(n);
-        size.resize(n, 1);
+        size.assign(n, 1);
         for (int i = 0; i < n; ++i) {
             parent[i] = i;
         }
 
-        int provinces = n;
-        
         for (int i = 0; i < n; ++i) {
             for (int j = i + 1; j < n; ++j) {
-                if (isConnected[i][j] == 0) {
-                    continue;
+                if (isConnected[i][j] == 1 && unite(i, j)) {
+                    --count;
                 }
-
-                if (!unite(i, j)) {
-                    continue;
-                }
-
-                --provinces;
             }
         }
 
-        return provinces;
+        return count;
     }
 };
 
 /*
-Time Complexity: O(n ^ 2 * alpha(n))
+Time Complexity: O(n * n * alpha(n))
 Space Complexity: O(n)
 */
 ```
@@ -12255,21 +12261,21 @@ Space Complexity: worst case: O(n / 2) = O(n)
  */
 class Solution {
 private:
-    int height(TreeNode* root, std::vector<std::vector<int>>& res) {
-        // base case
+    int getHeight(TreeNode* root, std::vector<std::vector<int>>& res) {
         if (!root) {
             return -1;
         }
 
-        int h = std::max(height(root->left, res), height(root->right, res)) + 1;
-        
-        if (h == res.size()) {
-            res.push_back({});
+        auto leftHeight = getHeight(root->left, res);
+        auto rightHeight = getHeight(root->right, res);
+
+        auto height = std::max(leftHeight, rightHeight) + 1;
+        if (res.size() == height) {
+            res.resize(height + 1);
         }
+        res[height].push_back(root->val);
 
-        res[h].push_back(root->val);
-
-        return h;
+        return height;
     }
 
 public:
@@ -12280,7 +12286,9 @@ public:
         }
 
         std::vector<std::vector<int>> res;
-        height(root, res);
+
+        getHeight(root, res);
+
         return res;
     }
 };
@@ -15893,6 +15901,844 @@ Space Complexity: O(V + E)
 */
 ```
 
+### [740. Delete and Earn](https://leetcode.com/problems/delete-and-earn/)
+
+#### tag - 好题，思路很新奇，能转换成打家劫舍问题
+
+```cpp
+class Solution {
+public:
+    int deleteAndEarn(vector<int>& nums) {
+        // edge case
+        if (nums.empty()) {
+            return 0;
+        }
+
+        const int maxNum = *std::max_element(nums.begin(), nums.end());
+
+        std::vector<int> points(maxNum + 1, 0);
+        for (const auto num : nums) {
+            points[num] += num;
+        }
+
+        const int n = points.size();
+
+        std::vector<int> dp(n + 1, 0);
+        dp[1] = points[0];
+
+        for (int i = 2; i <= n; ++i) {
+            dp[i] = std::max(dp[i - 1], dp[i - 2] + points[i - 1]);
+        }
+
+        return dp[n];
+    }
+};
+```
+
+### [759. Employee Free Time](https://leetcode.com/problems/employee-free-time/)
+
+#### tag - 还是基础的 sweep line 题目，K-way Merge + Min Heap 思路挺清晰，但代码太麻烦
+
+#### sweep line
+
+```cpp
+/*
+// Definition for an Interval.
+class Interval {
+public:
+    int start;
+    int end;
+
+    Interval() {}
+
+    Interval(int _start, int _end) {
+        start = _start;
+        end = _end;
+    }
+};
+*/
+
+class Solution {
+public:
+    vector<Interval> employeeFreeTime(vector<vector<Interval>> schedule) {
+        // edge case
+        if (schedule.empty()) {
+            return {};
+        }
+
+        using T = std::pair<int, int>;
+
+        std::vector<T> events;
+        for (const auto& person : schedule) {
+            for (const auto& meeting : person) {
+                events.push_back({meeting.start, 1});
+                events.push_back({meeting.end, -1});
+            }
+        }
+
+        std::sort(events.begin(), 
+                  events.end(), 
+                  [](const T& a, const T& b) {
+            if (a.first == b.first) {
+                return a.second < b.second; // make sure -1 is before 1
+            }
+
+            return a.first < b.first;
+        });
+
+        std::vector<Interval> res;
+        int activeMeeting = 0;
+        int prevActiveMeeting = -1;
+        int start = 0;
+        int end = 0;
+
+        for (const auto& [time, delta] : events) {
+            activeMeeting += delta;
+
+            if (delta == 1) {
+                start = time;
+            } else if (delta == -1) {
+                end = time;
+            }
+
+            if (prevActiveMeeting == 0 && activeMeeting == 1 && end < start) {
+                res.push_back({end, start});
+            }
+
+            prevActiveMeeting = activeMeeting;
+        }
+
+        return res;
+    }
+};
+```
+
+#### Sorting + Merge Intervals
+
+```cpp
+/*
+// Definition for an Interval.
+class Interval {
+public:
+    int start;
+    int end;
+
+    Interval() {}
+
+    Interval(int _start, int _end) {
+        start = _start;
+        end = _end;
+    }
+};
+*/
+
+class Solution {
+public:
+    vector<Interval> employeeFreeTime(vector<vector<Interval>> schedule) {
+        // edge case
+        if (schedule.empty()) {
+            return {};
+        }
+
+        std::vector<Interval> meetings;
+
+        for (const auto& person : schedule) {
+            for (const auto& meeting : person) {
+                meetings.push_back(meeting);
+            }
+        }
+
+        if (meetings.empty()) {
+            return {};
+        }
+
+        std::sort(meetings.begin(), 
+                  meetings.end(), 
+                  [](const auto& a, const auto& b) {
+            return a.start < b.start;
+        });
+
+        const int n = meetings.size();
+        int end = meetings[0].end;
+        std::vector<Interval> res;
+
+        for (const auto& meeting : meetings) {
+            if (meeting.start > end) {
+                res.push_back({end, meeting.start});
+            }
+
+            end = std::max(end, meeting.end);
+        }
+
+        return res;
+    }
+};
+```
+
+#### K-way Merge + Min Heap
+
+```cpp
+class Solution {
+private:
+    struct Node {
+        int start;
+        int end;
+        int employeeIndex;
+        int intervalIndex;
+    };
+
+public:
+    vector<Interval> employeeFreeTime(
+        vector<vector<Interval>> schedule) {
+
+        // Edge case
+        if (schedule.empty()) {
+            return {};
+        }
+
+        // Min heap sorted by start time
+        auto cmp = [](const Node& a, const Node& b) {
+            return a.start > b.start;
+        };
+
+        std::priority_queue<Node,
+                            std::vector<Node>,
+                            decltype(cmp)> pq(cmp);
+
+        const int k = schedule.size();
+
+        // Push the first interval of each employee
+        for (int i = 0; i < k; ++i) {
+            if (!schedule[i].empty()) {
+                const auto& interval = schedule[i][0];
+
+                pq.push({
+                    interval.start,
+                    interval.end,
+                    i,
+                    0
+                });
+            }
+        }
+
+        if (pq.empty()) {
+            return {};
+        }
+
+        std::vector<Interval> res;
+        int end = pq.top().end;
+
+        while (!pq.empty()) {
+            auto cur = pq.top();
+            pq.pop();
+
+            // Find a free interval
+            if (cur.start > end) {
+                res.emplace_back(end, cur.start);
+            }
+
+            // Update the maximum end time
+            end = std::max(end, cur.end);
+
+            // Push the next interval of the same employee
+            const int i = cur.employeeIndex;
+            const int j = cur.intervalIndex + 1;
+
+            if (j < schedule[i].size()) {
+                const auto& next = schedule[i][j];
+
+                pq.push({
+                    next.start,
+                    next.end,
+                    i,
+                    j
+                });
+            }
+        }
+
+        return res;
+    }
+};
+```
+
+### [1110. Delete Nodes And Return Forest](https://leetcode.com/problems/delete-nodes-and-return-forest/)
+
+#### tag - Postorder DFS，要修改原始指针，需要设置参数为 TreeNode*& root
+
+```cpp
+class Solution {
+private:
+    void delNodes(TreeNode*& root,
+                  const std::unordered_set<int>& deleteNodes,
+                  std::vector<TreeNode*>& res) {
+        // base case
+        if (!root) {
+            return;
+        }
+
+        delNodes(root->left, deleteNodes, res);
+        delNodes(root->right, deleteNodes, res);
+
+        if (deleteNodes.count(root->val)) {
+            if (root->left) {
+                res.push_back(root->left);
+            }
+
+            if (root->right) {
+                res.push_back(root->right);
+            }
+
+            root = nullptr;
+        }
+    }
+
+public:
+    vector<TreeNode*> delNodes(TreeNode* root, vector<int>& to_delete) {
+        // edge case
+        if (!root) {
+            return {};
+        }
+
+        if (to_delete.empty()) {
+            return {root};
+        }
+
+        std::unordered_set<int> deleteNodes(to_delete.begin(), to_delete.end());
+
+        std::vector<TreeNode*> res;
+
+        delNodes(root, deleteNodes, res);
+
+        if (root) {
+            res.push_back(root);
+        }
+
+        return res;
+    }
+};
+```
+
+### [2096. Step-By-Step Directions From a Binary Tree Node to Another](https://leetcode.com/problems/step-by-step-directions-from-a-binary-tree-node-to-another/)
+
+#### tag - LCA + DFS + Backtracking，非常好的综合题，我很喜欢，很适合在考前复习树的各种知识。第二种方法没有求解 LCA，而是直接从 root 出发，分别找到两个节点的路径，然后去掉最长公共前缀，非常新奇的解法，也很好
+
+#### LCA + DFS + Backtracking
+
+```cpp
+/**
+ * Definition for a binary tree node.
+ * struct TreeNode {
+ *     int val;
+ *     TreeNode *left;
+ *     TreeNode *right;
+ *     TreeNode() : val(0), left(nullptr), right(nullptr) {}
+ *     TreeNode(int x) : val(x), left(nullptr), right(nullptr) {}
+ *     TreeNode(int x, TreeNode *left, TreeNode *right) : val(x), left(left), right(right) {}
+ * };
+ */
+class Solution {
+private:
+    TreeNode* findLowestCommonAncestor(TreeNode* root, int startValue, int destValue) {
+        // base case
+        if (!root || root->val == startValue || root->val == destValue) {
+            return root;
+        }
+
+        auto left = findLowestCommonAncestor(root->left, startValue, destValue);
+        auto right = findLowestCommonAncestor(root->right, startValue, destValue);
+
+        if (left && right) {
+            return root;
+        }
+
+        return left ? left : right;
+    }
+
+    void backtrack(TreeNode* root, int dest, std::string& path, std::string& res) {
+        // base case
+        if (!root) {
+            return;
+        }
+
+        // collect result
+        if (root->val == dest) {
+            res = path;
+            return;
+        }
+
+        
+        if (root->left) {
+            // make a decision
+            path.push_back('L');
+
+            backtrack(root->left, dest, path, res);
+            if (!res.empty()) {
+                return;
+            }
+
+            // cancel decision
+            path.pop_back();
+        }
+
+        if (root->right) {
+            // make a decision
+            path.push_back('R');
+
+            backtrack(root->right, dest, path, res);
+            if (!res.empty()) {
+                return;
+            }
+
+            // cancel decision
+            path.pop_back();
+        }
+    }
+
+public:
+    string getDirections(TreeNode* root, int startValue, int destValue) {
+        // edge case
+        if (!root) {
+            return "";
+        }
+
+        auto lca = findLowestCommonAncestor(root, startValue, destValue);
+        if (!lca) {
+            return "";
+        }
+
+        std::string rightStr;
+        std::string rightPath;
+        backtrack(lca, startValue, rightPath, rightStr);
+        rightStr.assign(rightStr.size(), 'U');
+
+        std::string leftStr;
+        std::string leftPath;
+        backtrack(lca, destValue, leftPath, leftStr);
+
+        return rightStr + leftStr;
+    }
+};
+
+/*
+Time Complexity: O(n), where n is the size of nodes, h is the height of the tree, k is (rightStr + leftStr).size()
+Space Complexity: O(h + k)
+
+1. find the lowest common ancestor by using postorder traversal
+2. find the way from root to startValue and destValue
+3. make the way of root to startValue to all 'U'
+*/
+```
+
+#### DFS + Backtracking
+
+```cpp
+/**
+ * Definition for a binary tree node.
+ * struct TreeNode {
+ *     int val;
+ *     TreeNode *left;
+ *     TreeNode *right;
+ *     TreeNode() : val(0), left(nullptr), right(nullptr) {}
+ *     TreeNode(int x) : val(x), left(nullptr), right(nullptr) {}
+ *     TreeNode(int x, TreeNode *left, TreeNode *right) : val(x), left(left), right(right) {}
+ * };
+ */
+class Solution {
+private:
+    void backtrack(TreeNode* root, int dest, std::string& path, std::string& res) {
+        // base case
+        if (!root) {
+            return;
+        }
+
+        // collect result
+        if (root->val == dest) {
+            res = path;
+            return;
+        }
+
+        
+        if (root->left) {
+            // make a decision
+            path.push_back('L');
+
+            backtrack(root->left, dest, path, res);
+            if (!res.empty()) {
+                return;
+            }
+
+            // cancel decision
+            path.pop_back();
+        }
+
+        if (root->right) {
+            // make a decision
+            path.push_back('R');
+
+            backtrack(root->right, dest, path, res);
+            if (!res.empty()) {
+                return;
+            }
+
+            // cancel decision
+            path.pop_back();
+        }
+    }
+
+public:
+    string getDirections(TreeNode* root, int startValue, int destValue) {
+        // edge case
+        if (!root) {
+            return "";
+        }
+
+        std::string rightStr;
+        std::string rightPath;
+        backtrack(root, startValue, rightPath, rightStr);
+
+        std::string leftStr;
+        std::string leftPath;
+        backtrack(root, destValue, leftPath, leftStr);
+
+        int i = 0;
+        while (i < rightStr.size() && i < leftStr.size() && rightStr[i] == leftStr[i]) {
+            ++i;
+        }
+
+        return std::string(rightStr.size() - i, 'U') + leftStr.substr(i);
+    }
+};
+
+/*
+Time Complexity: O(n), where n is the size of nodes, h is the height of the tree, k is (rightStr + leftStr).size()
+Space Complexity: O(h + k)
+
+1. find the lowest common ancestor by using postorder traversal
+2. find the way from root to startValue and destValue
+3. make the way of root to startValue to all 'U'
+*/
+```
+
+### [239. Sliding Window Maximum](https://leetcode.com/problems/sliding-window-maximum/)
+
+#### tag - 好题，第一次接触单调队列，很好的思想，注意 dq 里存的是 index 而不是 num，因为单调队列不仅需要知道谁最大，还需要知道谁已经滑出了窗口。记住以下四步：Pop front：移除过期元素。Pop back：维护单调递减性。Push back：加入当前元素。Collect result：获取窗口最大值。
+
+```cpp
+class Solution {
+public:
+    vector<int> maxSlidingWindow(vector<int>& nums, int k) {
+        // edge case
+        if (nums.empty() || k <= 0) {
+            return {};
+        }
+
+        const int n = nums.size();
+
+        std::deque<int> dq;
+        std::vector<int> res;
+
+        for (int i = 0; i < n; ++i) {
+            // remove the expired element
+            if (!dq.empty() && dq.front() + k <= i) {
+                dq.pop_front();
+            }
+
+            // maintaining decreasing order
+            while (!dq.empty() && nums[i] > nums[dq.back()]) {
+                dq.pop_back();
+            }
+
+            // add the newest element
+            dq.push_back(i);
+
+            // collect result
+            if (i >= k - 1) {
+                res.push_back(nums[dq.front()]);
+            }
+        }
+
+        return res;
+    }
+};
+
+/*
+decreasing order in monotonic queue
+
+*/
+```
+
+### [1438. Longest Continuous Subarray With Absolute Diff Less Than or Equal to Limit](https://leetcode.com/problems/longest-continuous-subarray-with-absolute-diff-less-than-or-equal-to-limit/)
+
+#### tag - 好题，能同时练习到滑动窗口和单调队列
+
+```cpp
+class Solution {
+public:
+    int longestSubarray(vector<int>& nums, int limit) {
+        // edge case
+        if (nums.empty()) {
+            return 0;
+        }
+
+        const int n = nums.size();
+
+        std::deque<int> maxDq;
+        std::deque<int> minDq;
+
+        int res = 0;
+
+        // [left, right)
+        int left = 0;
+        int right = 0;
+
+        while (right < n) {
+            auto rightNum = nums[right++];
+
+            while (!maxDq.empty() && rightNum > nums[maxDq.back()]) {
+                maxDq.pop_back();
+            }
+            maxDq.push_back(right - 1);
+            auto maxNum = nums[maxDq.front()];
+
+            while (!minDq.empty() && rightNum < nums[minDq.back()]) {
+                minDq.pop_back();
+            }
+            minDq.push_back(right - 1);
+            auto minNum = nums[minDq.front()];
+
+            while (maxNum - minNum > limit) {
+                auto leftNum = nums[left++];
+
+                if (!maxDq.empty() && maxDq.front() < left) {
+                    maxDq.pop_front();
+                }
+                maxNum = nums[maxDq.front()];
+
+                if (!minDq.empty() && minDq.front() < left) {
+                    minDq.pop_front();
+                }
+                minNum = nums[minDq.front()];
+            }
+
+            res = std::max(res, right - left);
+        }
+
+        return res;
+    }
+};
+```
+
+### [1696. Jump Game VI](https://leetcode.com/problems/jump-game-vi/)
+
+#### tag - 好题，能同时练习到 dp 以及单调队列，注意这里维护的是 dp 的单调性，而不是 nums 的，也不要忘了 dq.push_back(1); 的初始化，建议 dq 里直接存 dp 1-indexed 的下标，而不是 nums 的下标，可以多练习这道题
+
+```cpp
+class Solution {
+public:
+    int maxResult(vector<int>& nums, int k) {
+        // edge case
+        if (nums.empty() || k <= 0) {
+            return INT_MIN;
+        } 
+
+        const int n = nums.size();
+
+        // define dp table
+        std::vector<int> dp(n + 1, INT_MIN);
+        // initialize dp table
+        dp[1] = nums[0];
+
+        std::deque<int> dq;
+        dq.push_back(1);
+
+        for (int j = 2; j <= n; ++j) {
+            // remove outdated indices
+            if (!dq.empty() && dq.front() < j - k) {
+                dq.pop_front();
+            }
+
+            // state transition
+            dp[j] = dp[dq.front()] + nums[j - 1];
+
+            // maintain monotonically decreasing order
+            while (!dq.empty() && dp[j] > dp[dq.back()]) {
+                dq.pop_back();
+            }
+
+            dq.push_back(j);
+        }
+
+        return dp[n];
+    }
+};
+
+/*
+dp[j] represents the maximum score we can achieve when reaching index j - 1.
+
+dp state transition:
+dp[j] = max(dp[i]) + nums[j - 1],
+where i ranges from max(j - k, 1) to j - 1.
+
+the monotonic deque stores dp indices in decreasing order of their corresponding dp values
+*/
+```
+
+### [1425. Constrained Subsequence Sum](https://leetcode.com/problems/constrained-subsequence-sum/)
+
+#### tag - 和上一题几乎一样，只不过 dp 状态转移公式不同
+
+```cpp
+class Solution {
+public:
+    int constrainedSubsetSum(vector<int>& nums, int k) {
+        // edge cases
+        if (nums.empty() || k <= 0) {
+            return INT_MIN;
+        }
+
+        const int n = nums.size();
+
+        // define dp table
+        std::vector<int> dp(n + 1, INT_MIN);
+
+        // initialize dp table
+        dp[1] = nums[0];
+
+        std::deque<int> dq;
+        dq.push_back(1);
+
+        int res = dp[1];
+
+        for (int j = 2; j <= n; ++j) {
+            // remove expired index
+            while (!dq.empty() && dq.front() < j - k) {
+                dq.pop_front();
+            }
+
+            dp[j] = std::max(nums[j - 1], dp[dq.front()] + nums[j - 1]);
+            res = std::max(res, dp[j]);
+
+            // maintain monotonic decreasing order
+            while (!dq.empty() && dp[j] > dp[dq.back()]) {
+                dq.pop_back();
+            }
+
+            dq.push_back(j);
+        }
+
+        return res;
+    }
+};
+
+/*
+dp[j] represents the maximum sum of a non-empty subsequence reaches nums[j - 1]
+
+dp state transition:
+dp[j] = std::max(nums[j - 1], std::max(dp[i]) + nums[j - 1])
+i ranges from j - k to j - 1
+*/
+```
+
+### [208. Implement Trie (Prefix Tree)](https://leetcode.com/problems/implement-trie-prefix-tree/)
+
+#### tag - 好题，trie 的基石题目
+
+```cpp
+class Trie {
+private:
+    struct TrieNode {
+        std::vector<TrieNode*> children = std::vector<TrieNode*>(26, nullptr);
+        bool isEnd = false;
+    };
+
+    TrieNode* root;
+
+    TrieNode* walk(const std::string& word) {
+        auto node = root;
+
+        for (const auto ch : word) {
+            int index = ch - 'a';
+
+            if (!node->children[index]) {
+                return nullptr;
+            }
+
+            node = node->children[index];
+        }
+
+        return node;
+    }
+
+public:
+    Trie() {
+        root = new TrieNode();
+    }
+    
+    void insert(string word) {
+        auto node = root;
+
+        for (const auto ch : word) {
+            int index = ch - 'a';
+
+            if (!node->children[index]) {
+                node->children[index] = new TrieNode();
+            }
+
+            node = node->children[index];
+        }
+
+        node->isEnd = true;
+    }
+    
+    bool search(string word) {
+        auto node = walk(word);
+        return node && node->isEnd;
+    }
+    
+    bool startsWith(string prefix) {
+        auto node = walk(prefix);
+        return node != nullptr;
+    }
+};
+
+/*
+Time Complexity: O(L), where L is word.size()
+Space Complexity: O(L)
+*/
+
+/**
+ * Your Trie object will be instantiated and called as such:
+ * Trie* obj = new Trie();
+ * obj->insert(word);
+ * bool param_2 = obj->search(word);
+ * bool param_3 = obj->startsWith(prefix);
+ */
+```
+
+### []()
+
+```cpp
+
+```
+
+### []()
+
+```cpp
+
+```
+
+### []()
+
+```cpp
+
+```
+
+### []()
+
+```cpp
+
+```
+
 ### []()
 
 ```cpp
@@ -15922,6 +16768,31 @@ Space Complexity: O(V + E)
 ```cpp
 
 ```
+
+### []()
+
+```cpp
+
+```
+
+### []()
+
+```cpp
+
+```
+
+### []()
+
+```cpp
+
+```
+
+### []()
+
+```cpp
+
+```
+
 ### []()
 
 ```cpp
@@ -15951,6 +16822,25 @@ Space Complexity: O(V + E)
 ```cpp
 
 ```
+
+### []()
+
+```cpp
+
+```
+
+### []()
+
+```cpp
+
+```
+
+### []()
+
+```cpp
+
+```
+
 ### []()
 
 ```cpp
