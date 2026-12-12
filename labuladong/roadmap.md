@@ -8752,6 +8752,7 @@ public:
 class Solution {
 private:
     std::vector<int> parent;
+    std::vector<int> size;
 
     int find(int x) {
         if (x == parent[x]) {
@@ -8763,6 +8764,25 @@ private:
         return root;
     }
 
+    bool unite(int a, int b) {
+        int rootA = find(a);
+        int rootB = find(b);
+
+        if (rootA == rootB) {
+            return false;
+        }
+
+        if (size[rootA] > size[rootB]) {
+            parent[rootB] = rootA;
+            size[rootA] += size[rootB];
+        } else {
+            parent[rootA] = rootB;
+            size[rootB] += size[rootA];
+        }
+
+        return true;
+    }
+
 public:
     bool equationsPossible(vector<string>& equations) {
         // edge case
@@ -8770,7 +8790,9 @@ public:
             return true;
         }
 
+        // initialize union find
         parent.resize(26);
+        size.resize(26, 1);
         for (int i = 0; i < 26; ++i) {
             parent[i] = i;
         }
@@ -8782,14 +8804,8 @@ public:
 
             int a = equation[0] - 'a';
             int b = equation[3] - 'a';
-            int rootA = find(a);
-            int rootB = find(b);
 
-            if (rootA == rootB) {
-                continue;
-            }
-
-            parent[rootB] = rootA;
+            unite(a, b);
         }
 
         for (const auto& equation : equations) {
@@ -8799,10 +8815,8 @@ public:
 
             int a = equation[0] - 'a';
             int b = equation[3] - 'a';
-            int rootA = find(a);
-            int rootB = find(b);
 
-            if (rootA == rootB) {
+            if (find(a) == find(b)) {
                 return false;
             }
         }
@@ -17048,6 +17062,8 @@ B -> A -> idle -> B -> A -> idle -> idle -> A
 
 #### tag - 好题，单调栈的经典例题
 
+#### for (int i = 0; i < n; ++i)
+
 ```cpp
 class Solution {
 public:
@@ -17100,22 +17116,264 @@ stk: 3 4
 */
 ```
 
-### []()
+#### for (int i = n - 1; i >= 0; --i)
 
 ```cpp
+class Solution {
+public:
+    vector<int> dailyTemperatures(vector<int>& temperatures) {
+        // edge case
+        if (temperatures.empty()) {
+            return {};
+        }
 
+        const int n = temperatures.size();
+        std::vector<int> res(n, 0);
+        std::stack<int> stk;
+
+        for (int i = n - 1; i >= 0; --i) {
+            while (!stk.empty() && temperatures[i] >= temperatures[stk.top()]) {
+                stk.pop();
+            }
+
+            if (!stk.empty()) {
+                res[i] = stk.top() - i;
+            }
+
+            stk.push(i);
+        }
+
+        return res;
+    }
+};
+
+/*
+time complexity: O(n), where n is temperatures.size()
+space complexity: O(n)
+
+5 1 1 6 2
+3 2 1 0 0
+
+1th
+i: 4
+stk: 4
+
+2nd
+i: 3
+stk: 3
+
+3rd
+i: 2
+stk: 3 2
+
+4th
+i: 1
+stk: 3 1
+
+5th
+i: 0
+stk: 3 0
+*/
 ```
 
-### []()
+### [1944. Number of Visible People in a Queue](https://leetcode.com/problems/number-of-visible-people-in-a-queue/)
+
+#### tag - 好题，这道题思路很巧妙，要注意，stk pop 后，如果当前栈不为空，栈顶的元素还能看到当前元素，要把 ++res[stk.top()]
 
 ```cpp
+class Solution {
+public:
+    vector<int> canSeePersonsCount(vector<int>& heights) {
+        // edge case
+        if (heights.empty()) {
+            return {};
+        }
 
+        const int n = heights.size();
+        std::vector<int> res(n, 0);
+        std::stack<int> stk;
+
+        for (int i = 0; i < n; ++i) {
+            while (!stk.empty() && heights[i] > heights[stk.top()]) {
+                auto prev = stk.top();
+                stk.pop();
+
+                ++res[prev];
+            }
+
+            if (!stk.empty()) {
+                ++res[stk.top()];
+            }
+
+            stk.push(i);
+        }
+
+        return res;
+    }
+};
+
+/*
+time complexity: O(n), where n is heights.size()
+space complexity: O(n)
+
+index:      0,  1,  2,  3,  4,  5
+heights:    10, 6,  8,  5,  11, 9
+res:        3,  1,  2,  1,  1,  0
+
+1st
+stk: 0
+res: 0,0,0,0,0,0
+
+2nd
+stk: 0,1
+res: 1,0,0,0,0,0
+
+3rd
+stk: 0,2
+res: 2,1,0,0,0,0
+
+4th
+stk: 0,2,3
+res: 2,1,1,0,0,0
+
+5th
+stk: 4
+res: 3,1,2,1,0,0
+
+6th
+stk: 4,5
+res: 3,1,2,1,1,0
+*/
 ```
 
-### []()
+### [392. Is Subsequence](https://leetcode.com/problems/is-subsequence/)
+
+#### tag - two pointers + greedy
 
 ```cpp
+class Solution {
+public:
+    bool isSubsequence(string s, string t) {
+        int i = 0;
+        int j = 0;
 
+        while (i < s.size() && j < t.size()) {
+            if (s[i] == t[j]) {
+                ++i;
+            }
+
+            ++j;
+        }
+
+        return i == s.size();
+    }
+};
+```
+
+### [57. Insert Interval](https://leetcode.com/problems/insert-interval/)
+
+#### sweep line
+
+```cpp
+class Solution {
+public:
+    vector<vector<int>> insert(vector<vector<int>>& intervals, vector<int>& newInterval) {
+        // edge case
+        if (intervals.empty()) {
+            return {newInterval};
+        } else if (newInterval.empty()) {
+            return intervals;
+        }
+
+        using T = std::pair<int, int>;
+
+        std::vector<T> events;
+        for (const auto& interval : intervals) {
+            const auto start = interval[0];
+            const auto end = interval[1];
+
+            events.push_back({start, 1});
+            events.push_back({end, -1});
+        }
+
+        events.push_back({newInterval[0], 1});
+        events.push_back({newInterval[1], -1});
+
+        std::sort(events.begin(), 
+                  events.end(), 
+                  [](const T& a, const T& b) {
+            if (a.first == b.first) {
+                return a.second > b.second; // make sure 1 is before -1
+            }
+
+            return a.first < b.first;
+        });
+
+        std::vector<std::vector<int>> res;
+        int start = 0;
+        int activeInterval = 0;
+
+        for (const auto& [time, delta] : events) {
+            activeInterval += delta;
+
+            if (activeInterval == 1 && delta == 1) {
+                start = time;
+            }
+
+            if (activeInterval == 0 && delta == -1) {
+                int end = time;
+                res.push_back({start, end});
+            }
+        }
+
+        return res;
+    }
+};
+```
+
+#### 常规方法
+
+```cpp
+class Solution {
+public:
+    vector<vector<int>> insert(vector<vector<int>>& intervals, vector<int>& newInterval) {
+        // edge case
+        if (intervals.empty()) {
+            return {newInterval};
+        } else if (newInterval.empty()) {
+            return intervals;
+        }
+
+        std::vector<std::vector<int>> res;
+        int newStart = newInterval[0];
+        int newEnd = newInterval[1];
+        bool isInserted = false;
+
+        for (const auto& interval : intervals) {
+            const auto start = interval[0];
+            const auto end = interval[1];
+
+            if (end < newInterval[0]) {
+                res.push_back(interval);
+            } else if (start > newInterval[1]) {
+                if (!isInserted) {
+                    isInserted = true;
+                    res.push_back({newStart, newEnd});
+                }
+                res.push_back(interval);
+            } else {
+                newStart = std::min(newStart, start);
+                newEnd = std::max(newEnd, end);
+            }
+        }
+
+        if (!isInserted) {
+            res.push_back({newStart, newEnd});
+        }
+
+        return res;
+    }
+};
 ```
 
 ### []()
