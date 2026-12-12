@@ -764,6 +764,8 @@ tmp queue: []
 
 #### tag - 难，单调栈的模板还得多理解理解
 
+#### 从右往左遍历 nums2
+
 ```cpp
 class Solution {
 public:
@@ -804,6 +806,47 @@ stack: [7, 6], umap: {{7, -1}, {5, 7}, {6, 7}}
 stack: [7, 6, 3], umap: {{7, -1}, {5, 7}, {6, 7}, {3, 6}}
 stack: [7, 6, 4], umap: {{7, -1}, {5, 7}, {6, 7}, {3, 6}, {4, 6}}
 stack: [7, 6, 4, 2], umap: {{7, -1}, {5, 7}, {6, 7}, {3, 6}, {4, 6}, {2, 4}}
+*/
+```
+
+#### 从左往右遍历 nums2
+
+```cpp
+class Solution {
+public:
+    vector<int> nextGreaterElement(vector<int>& nums1, vector<int>& nums2) {
+        // edge case
+        if (nums1.empty() || nums2.empty()) return {};
+
+        std::unordered_map<int, int> umap; // key: num, value: the greater num
+        std::stack<int> stk;
+
+        for (int i = 0; i < nums2.size(); ++i) {
+            while (!stk.empty() && nums2[i] > nums2[stk.top()]) {
+                auto prev = stk.top();
+                stk.pop();
+
+                umap[nums2[prev]] = nums2[i];
+            }
+
+            stk.push(i);
+        }
+        
+        std::vector<int> res(nums1.size(), -1);
+
+        for (int i = 0; i < nums1.size(); ++i) {
+            if (umap.count(nums1[i])) {
+                res[i] = umap.at(nums1[i]);
+            }
+        }
+
+        return res;
+    }
+};
+
+/*
+time complexity: O(m + n) = O(m), where m is nums2.size(), n is nums1.size()
+space complexity: O(m)
 */
 ```
 
@@ -16715,34 +16758,346 @@ Space Complexity: O(L)
  */
 ```
 
-### []()
+### [211. Design Add and Search Words Data Structure](https://leetcode.com/problems/design-add-and-search-words-data-structure/)
+
+#### tag - 好题，如何在 Trie 中使用通配符可以通过 dfs 解决
 
 ```cpp
+class WordDictionary {
+private:
+    struct TrieNode {
+        std::vector<TrieNode*> children = std::vector<TrieNode*>(26, nullptr);
+        bool isEnd = false;
+    };
 
+    TrieNode* root;
+
+    void dfs(const std::string& word, TrieNode* node, int startIndex, bool& isFound) {
+        // base case
+        if (!node || isFound) {
+            return;
+        }
+
+        if (startIndex == word.size()) {
+            isFound = node->isEnd;
+            return;
+        }
+
+        auto ch = word[startIndex];
+
+        if (ch == '.') {
+            for (const auto child : node->children) {
+                dfs(word, child, startIndex + 1, isFound);
+                if (isFound) {
+                    return;
+                }
+            }
+        } else {
+            int index = ch - 'a';
+
+            node = node->children[index];
+
+            dfs(word, node, startIndex + 1, isFound);
+        }
+    }
+
+public:
+    WordDictionary() {
+        root = new TrieNode();
+    }
+    
+    void addWord(string word) {
+        auto node = root;
+
+        for (const auto ch : word) {
+            int index = ch - 'a';
+
+            if (!node->children[index]) {
+                node->children[index] = new TrieNode();
+            }
+
+            node = node->children[index];
+        }
+
+        node->isEnd = true;
+    }
+    
+    bool search(string word) {
+        bool isFound = false;
+        dfs(word, root, 0, isFound);
+        return isFound;
+    }
+};
+
+/**
+ * Your WordDictionary object will be instantiated and called as such:
+ * WordDictionary* obj = new WordDictionary();
+ * obj->addWord(word);
+ * bool param_2 = obj->search(word);
+ */
 ```
 
-### []()
+### [1268. Search Suggestions System](https://leetcode.com/problems/search-suggestions-system/)
+
+#### tag - 好题，这道题不存储 isEnd，而是存储 product，每次遇到前缀，就 dfs 往下去搜索所有的字符串
 
 ```cpp
+class Solution {
+private:
+    struct TrieNode {
+        std::vector<TrieNode*> children = std::vector<TrieNode*>(26, nullptr);
+        std::string product;
+    };
 
+    TrieNode* root = nullptr;
+
+    void insert(const std::string& product) {
+        auto node = root;
+
+        for (const auto ch : product) {
+            int index = ch - 'a';
+
+            if (!node->children[index]) {
+                node->children[index] = new TrieNode();
+            }
+
+            node = node->children[index];
+        }
+
+        node->product = product;
+    }
+
+    void dfs(TrieNode* node, std::vector<string>& words) {
+        // base case
+        if (!node || words.size() >= 3) {
+            return;
+        }
+
+        if (!node->product.empty()) {
+            words.push_back(node->product);
+        }
+
+        for (const auto child : node->children) {
+            if (!child) {
+                continue;
+            }
+
+            dfs(child, words);
+
+            if (words.size() >= 3) {
+                return;
+            }
+        }
+    }
+
+public:
+    vector<vector<string>> suggestedProducts(vector<string>& products, string searchWord) {
+        // edge case
+        if (products.empty() || searchWord.empty()) {
+            return {};
+        }
+
+        root = new TrieNode();
+
+        for (const auto& product : products) {
+            insert(product);
+        }
+
+        std::vector<std::vector<string>> res;
+        const int n = searchWord.size();
+        auto node = root;
+
+        for (const auto ch : searchWord) {
+            int index = ch - 'a';
+
+            if (node) {
+                node = node->children[index];
+            }
+
+            std::vector<string> words;
+            dfs(node, words);
+
+            res.push_back(std::move(words));
+        }
+
+        return res;
+    }
+};
 ```
 
-### []()
+### [767. Reorganize String](https://leetcode.com/problems/reorganize-string/)
+
+#### tag - 好题，用 max heap，思路很巧妙，建议直接背思路
 
 ```cpp
+class Solution {
+public:
+    string reorganizeString(string s) {
+        // edge case
+        if (s.empty()) {
+            return "";
+        }
 
+        std::unordered_map<char, int> freq; // key: char, value: frequency
+        for (const auto ch : s) {
+            ++freq[ch];
+        }
+
+        using T = std::pair<char, int>;
+
+        // max heap
+        auto cmp = [](const auto& a, const auto& b) {
+            return a.second < b.second;
+        };
+        std::priority_queue<T, std::vector<T>, decltype(cmp)> pq(cmp);
+
+        for (const auto& p : freq) {
+            pq.push(p);
+        }
+
+        std::string res;
+        T prev = {' ', 0};
+
+        while (!pq.empty()) {
+            auto [ch, count] = pq.top();
+            res.push_back(ch);
+            pq.pop();
+
+            if (prev.second > 0) {
+                pq.push(prev);
+            }
+
+            prev = {ch, count - 1};
+        }
+
+        return res.size() == s.size() ? res : "";
+    }
+};
+
+/*
+Time Complexity: O(n + k * log(k) + n * log(k)) = O(n * log(k)), where k is freq.size(), n is s.size()
+Space Complexity: O(n)
+*/
 ```
 
-### []()
+### [621. Task Scheduler](https://leetcode.com/problems/task-scheduler/)
+
+#### tag - 这题太难了，完全不会，需要多做
 
 ```cpp
+class Solution {
+public:
+    int leastInterval(vector<char>& tasks, int n) {
+        // edge case
+        if (tasks.empty()) {
+            return 0;
+        }
 
+        if (n < 0) {
+            return -1;
+        }
+
+        std::unordered_map<char, int> freq; // key: char, value: count
+        for (const auto ch : tasks) {
+            ++freq[ch];
+        }
+
+        std::priority_queue<int, std::vector<int>, std::less<int>> pq;
+
+        for (const auto& [ch, count] : freq) {
+            pq.push(count);
+        }
+
+        // first: remaining count, second: ready time
+        std::queue<std::pair<int, int>> cooldown;
+
+        int time = 0;
+
+        while (!pq.empty() || !cooldown.empty()) {
+            ++time;
+
+            while (!cooldown.empty() && cooldown.front().second <= time) {
+                pq.push(cooldown.front().first);
+                cooldown.pop();
+            }
+
+            if (!pq.empty()) {
+                int count = pq.top();
+                pq.pop();
+
+                --count;
+
+                if (count > 0) {
+                    cooldown.push({count, time + n + 1});
+                }
+            }
+        }
+
+        return time;
+    }
+};
+
+/*
+AAABB, n = 2
+use maxHeap: A -> B -> idle -> A -> B -> idle -> A
+B -> A -> idle -> B -> A -> idle -> idle -> A
+*/
 ```
 
-### []()
+### [739. Daily Temperatures](https://leetcode.com/problems/daily-temperatures/)
+
+#### tag - 好题，单调栈的经典例题
 
 ```cpp
+class Solution {
+public:
+    vector<int> dailyTemperatures(vector<int>& temperatures) {
+        // edge case
+        if (temperatures.empty()) {
+            return {};
+        }
 
+        const int n = temperatures.size();
+        std::vector<int> res(n, 0);
+        std::stack<int> stk;
+
+        for (int i = 0; i < n; ++i) {
+            while (!stk.empty() && temperatures[i] > temperatures[stk.top()]) {
+                auto prev = stk.top();
+                stk.pop();
+
+                res[prev] = i - prev;
+            }
+
+            stk.push(i);
+        }
+
+        return res;
+    }
+};
+
+/*
+time complexity: O(n), where n is temperatures.size()
+space complexity: O(n)
+
+5 1 1 6 2
+3 2 1 0 0
+
+1th
+stk: 0
+
+2nd
+stk: 0 1
+
+3rd
+stk: 0 1 2
+
+4th
+stk: 3
+
+5th
+stk: 3 4
+*/
 ```
 
 ### []()
