@@ -17376,22 +17376,125 @@ public:
 };
 ```
 
-### []()
+### [846. Hand of Straights](https://leetcode.com/problems/hand-of-straights/)
+
+#### tag - 用贪心和 std::map，用 std::map 这个数据结构的思路很巧妙
 
 ```cpp
+class Solution {
+public:
+    bool isNStraightHand(vector<int>& hand, int groupSize) {
+        // edge case
+        if (hand.empty() || groupSize <= 0) {
+            return false;
+        }
 
+        const int n = hand.size();
+
+        if (n % groupSize != 0) {
+            return false;
+        }
+
+        std::map<int, int> freq; // key: card, value: count
+        for (const auto num : hand) {
+            ++freq[num];
+        }
+
+        while (!freq.empty()) {
+            auto start = freq.begin()->first;
+
+            for (int i = 0; i < groupSize; ++i) {
+                auto nextCard = freq.find(start + i);
+                if (nextCard == freq.end()) {
+                    return false;
+                }
+
+                --nextCard->second;
+                if (nextCard->second == 0) {
+                    freq.erase(nextCard);
+                }
+            }
+        }
+
+        return true;
+    }
+};
+
+/*
+time complexity: O(n * log(k) + n / g * g * log(k)) = O(n * log(k)), where n is hand.size(), k is the size of unique cards, g is groupSize
+space complexity: O(k)
+*/
 ```
 
-### []()
+### [1296. Divide Array in Sets of K Consecutive Numbers](https://leetcode.com/problems/divide-array-in-sets-of-k-consecutive-numbers/)
+
+#### tag - 和上一题 846 一模一样
 
 ```cpp
+class Solution {
+public:
+    bool isPossibleDivide(vector<int>& nums, int k) {
+        // edge case
+        if (nums.empty() || k <= 0) {
+            return false;
+        }
 
+        const int n = nums.size();
+
+        if (n % k != 0) {
+            return false;
+        }
+
+        std::map<int, int> freq; // key: num, value: count
+        for (const auto num : nums) {
+            ++freq[num];
+        }
+
+        while (!freq.empty()) {
+            auto start = freq.begin()->first;
+
+            for (int i = 0; i < k; ++i) {
+                auto nextNum = freq.find(start + i);
+                if (nextNum == freq.end()) {
+                    return false;
+                }
+
+                --nextNum->second;
+                if (nextNum->second == 0) {
+                    freq.erase(nextNum);
+                }
+            }
+        }
+
+        return true;
+    }
+};
 ```
 
-### []()
+### [121. Best Time to Buy and Sell Stock](https://leetcode.com/problems/best-time-to-buy-and-sell-stock/)
+
+#### greedy
 
 ```cpp
+class Solution {
+public:
+    int maxProfit(vector<int>& prices) {
+        // edge case
+        if (prices.empty()) {
+            return 0;
+        }
 
+        int minPrice = INT_MAX;
+        int maxProfit = INT_MIN;
+
+        for (const auto price : prices) {
+            minPrice = std::min(minPrice, price);
+            maxProfit = std::max(maxProfit, price - minPrice);
+        }
+
+        return maxProfit;
+    }
+};
 ```
 
 ### []()
