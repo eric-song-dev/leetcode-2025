@@ -15496,11 +15496,6 @@ public:
 ```cpp
 class Solution {
 private:
-    struct TrieNode {
-        std::vector<TrieNode*> children = std::vector<TrieNode*>(26, nullptr);
-        std::string word;
-    };
-
     static inline const std::vector<std::pair<int, int>> directions = {
         {1, 0},
         {-1, 0},
@@ -15508,10 +15503,17 @@ private:
         {0, -1},
     };
 
-    void insert(TrieNode* root, const std::string& word) {
+    struct TrieNode {
+        std::vector<TrieNode*> children = std::vector<TrieNode*>(26, nullptr);
+        std::string word;
+    };
+    
+    TrieNode* root;
+
+    void insert(const std::string& word) {
         auto node = root;
 
-        for (const auto& ch : word) {
+        for (const auto ch : word) {
             int index = ch - 'a';
 
             if (!node->children[index]) {
@@ -15524,31 +15526,34 @@ private:
         node->word = word;
     }
 
-    void backtrack(std::vector<std::vector<char>>& board, 
+    void backtrack(std::vector<std::vector<char>>& board,
                    TrieNode* parent,
-                   int i,
-                   int j,
-                   std::vector<std::string>& res) {
-        auto ch = board[i][j];
+                   int i, int j,
+                   std::unordered_set<std::string>& res) {
+        // base case
+        const int m = board.size();
+        const int n = board[0].size();
 
+        if (i < 0 || i >= m || 
+            j < 0 || j >= n) {
+            return;
+        }
+
+        auto ch = board[i][j];
         if (ch == '#') {
             return;
         }
 
-        auto node = parent->children[ch - 'a'];
+        auto index = ch - 'a';
 
+        auto node = parent->children[index];
         if (!node) {
             return;
         }
 
-        // collect result
         if (!node->word.empty()) {
-            res.push_back(node->word);
-            node->word.clear();
+            res.insert(node->word);
         }
-
-        const int m = board.size();
-        const int n = board[0].size();
 
         for (const auto& [dx, dy] : directions) {
             int x = i + dx;
@@ -15580,15 +15585,15 @@ public:
             return {};
         }
 
-        const int m = board.size();
-        const int n = board[0].size();
+        root = new TrieNode();
 
-        TrieNode* root = new TrieNode();
         for (const auto& word : words) {
-            insert(root, word);
+            insert(word);
         }
 
-        std::vector<std::string> res;
+        std::unordered_set<std::string> res;
+        const int m = board.size();
+        const int n = board[0].size();
 
         for (int i = 0; i < m; ++i) {
             for (int j = 0; j < n; ++j) {
@@ -15596,7 +15601,7 @@ public:
             }
         }
 
-        return res;
+        return std::vector<std::string>(res.begin(), res.end());
     }
 };
 ```
@@ -17473,6 +17478,8 @@ public:
 
 ### [121. Best Time to Buy and Sell Stock](https://leetcode.com/problems/best-time-to-buy-and-sell-stock/)
 
+#### tag - 好题，股票问题的起点，可以用 greedy 或者 dp 做
+
 #### greedy
 
 ```cpp
@@ -17497,34 +17504,395 @@ public:
 };
 ```
 
-### []()
+#### dp
 
 ```cpp
+class Solution {
+public:
+    int maxProfit(vector<int>& prices) {
+        // edge case
+        if (prices.empty()) {
+            return 0;
+        }
 
+        const int n = prices.size();
+
+        // define a dp table
+        // dp[i][0]: max profit without holding a stock in prices[0...i - 1]
+        // dp[i][1]: max profit with holding a stock in prices[0...i - 1]
+        std::vector<std::vector<int>> dp(n + 1, std::vector<int>(2, 0));
+
+        // initialize dp table
+        dp[1][0] = 0;
+        dp[1][1] = -prices[0];
+
+        for (int i = 2; i <= n; ++i) {
+            dp[i][0] = std::max(dp[i - 1][0], dp[i - 1][1] + prices[i - 1]);
+            dp[i][1] = std::max(dp[i - 1][1], -prices[i - 1]);
+        }
+
+        return dp[n][0];
+    }
+};
 ```
 
-### []()
+### [122. Best Time to Buy and Sell Stock II](https://leetcode.com/problems/best-time-to-buy-and-sell-stock-ii/)
+
+#### tag - 上一题 121 的进阶版，同样可以用 greedy 或者 dp 做
+
+#### greedy
 
 ```cpp
+class Solution {
+public:
+    int maxProfit(vector<int>& prices) {
+        // edge cases
+        if (prices.empty()) {
+            return 0;
+        }
 
+        const int n = prices.size();
+
+        int maxProfit = 0;
+
+        for (int i = 1; i < n; ++i) {
+            if (prices[i] > prices[i - 1]) {
+                maxProfit += prices[i] - prices[i - 1];
+            }
+        }
+
+        return maxProfit;
+    }
+};
 ```
 
-### []()
+#### dp
 
 ```cpp
+class Solution {
+public:
+    int maxProfit(vector<int>& prices) {
+        // edge cases
+        if (prices.empty()) {
+            return 0;
+        }
 
+        const int n = prices.size();
+
+        // define a dp table
+        // dp[i][0] represents max profix without holding stock in prices[0...i - 1]
+        // dp[i][1] represents max profix with holding stock in prices[0...i - 1]
+        std::vector<std::vector<int>> dp(n + 1, std::vector<int>(2, 0));
+
+        // initialize dp table
+        dp[1][0] = 0;
+        dp[1][1] = -prices[0];
+
+        // dp state transition
+        for (int i = 2; i <= n; ++i) {
+            dp[i][0] = std::max(dp[i - 1][0], dp[i - 1][1] + prices[i - 1]);
+            dp[i][1] = std::max(dp[i - 1][1], dp[i - 1][0] - prices[i - 1]);
+        }
+
+        return dp[n][0];
+    }
+};
 ```
 
-### []()
+### [862. Shortest Subarray with Sum at Least K](https://leetcode.com/problems/shortest-subarray-with-sum-at-least-k/)
+
+#### tag - 太难了这道题，建议先写 brute force 的代码，再优化成 monotonic queue，代码直接背吧，太难了，需要做很多次才能理解
+
+#### TLE, double for loops 
 
 ```cpp
+class Solution {
+public:
+    int shortestSubarray(vector<int>& nums, int k) {
+        // edge case
+        if (nums.empty()) {
+            return -1;
+        }
 
+        const int n = nums.size();
+
+        // prefix[i] represents the sum of the first i elements in nums
+        std::vector<long long> prefix(n + 1, 0);
+        for (int i = 1; i <= n; ++i) {
+            prefix[i] = prefix[i - 1] + nums[i - 1];
+        }
+
+        // target: prefix[right] - prefix[left] >= k, and make right - left minimal
+        // [left, right)
+        int res = INT_MAX;
+
+        for (int right = 1; right <= n; ++right) {
+            for (int left = 0; left < right; ++left) {
+                if (prefix[right] - prefix[left] >= k) {
+                    res = std::min(res, right - left);
+                }
+            }
+        }
+
+        return res == INT_MAX ? -1 : res;
+    }
+};
 ```
 
-### []()
+#### prefix + monotonic queue
 
 ```cpp
+class Solution {
+public:
+    int shortestSubarray(vector<int>& nums, int k) {
+        // edge case
+        if (nums.empty()) {
+            return -1;
+        }
 
+        const int n = nums.size();
+
+        // prefix[i] represents the sum of the first i elements in nums
+        std::vector<long long> prefix(n + 1, 0);
+        for (int i = 1; i <= n; ++i) {
+            prefix[i] = prefix[i - 1] + nums[i - 1];
+        }
+
+        // target: prefix[right] - prefix[left] >= k, and make right - left minimal
+        // [left, right)
+        int res = INT_MAX;
+        std::deque<int> dq;
+        dq.push_back(0);
+
+        for (int right = 1; right <= n; ++right) {
+            while (!dq.empty() && prefix[right] - prefix[dq.front()] >= k) {
+                res = std::min(res, right - dq.front());
+                dq.pop_front();
+            }
+
+            while (!dq.empty() && prefix[right] <= prefix[dq.back()]) {
+                dq.pop_back();
+            }
+
+            dq.push_back(right);
+        }
+
+        return res == INT_MAX ? -1 : res;
+    }
+};
+
+/*
+time complexity: O(n), where n is nums.size()
+space complexity: O(n)
+*/
+```
+
+### [674. Longest Continuous Increasing Subsequence](https://leetcode.com/problems/longest-continuous-increasing-subsequence/)
+
+#### greedy
+
+```cpp
+class Solution {
+public:
+    int findLengthOfLCIS(vector<int>& nums) {
+        // edge case
+        if (nums.empty()) {
+            return 0;
+        }
+
+        const int n = nums.size();
+
+        int res = 1;
+        int curLength = 1;
+
+        for (int i = 1; i < n; ++i) {
+            if (nums[i] > nums[i - 1]) {
+                ++curLength;
+                res = std::max(res, curLength);
+            } else {
+                curLength = 1;
+            }
+        }
+
+        return res;
+    }
+};
+```
+
+### [3738. Longest Non-Decreasing Subarray After Replacing at Most One Element](https://leetcode.com/problems/longest-non-decreasing-subarray-after-replacing-at-most-one-element/)
+
+#### tag - 好题，思路很巧妙，用两个 dp 来做，然后这道题注意处理 edge cases
+
+```cpp
+class Solution {
+public:
+    int longestSubarray(vector<int>& nums) {
+        // edge case
+        if (nums.empty()) {
+            return 0;
+        }
+
+        const int n = nums.size();
+        
+        // define dp table
+        // left[i]: length of the longest non-decreasing subarray ending at index i
+        // right[i]: length of the longest non-decreasing subarray starting at index i
+        std::vector<int> leftDp(n, 1);
+        std::vector<int> rightDp(n, 1);
+
+        // initialize dp table
+        int maxLeft = 1;
+        for (int i = 1; i < n; ++i) {
+            if (nums[i] >= nums[i - 1]) {
+                leftDp[i] = leftDp[i - 1] + 1;
+                maxLeft = std::max(maxLeft, leftDp[i]);
+            }
+        }
+
+        if (leftDp[n - 1] == n) {
+            return n;
+        }
+
+        for (int i = n - 2; i >= 0; --i) {
+            if (nums[i] <= nums[i + 1]) {
+                rightDp[i] = rightDp[i + 1] + 1;
+            }
+        }
+
+        int res = maxLeft + 1;
+
+        for (int i = 1; i < n - 1; ++i) {
+            if (nums[i - 1] <= nums[i + 1]) {
+                res = std::max(res, leftDp[i - 1] + 1 + rightDp[i + 1]);
+            }
+        }
+
+        return res;
+    }
+};
+```
+
+### [642. Design Search Autocomplete System](https://leetcode.com/problems/design-search-autocomplete-system/)
+
+#### tag - 挺简单的，就是要注意处理空格
+
+```cpp
+class AutocompleteSystem {
+private:
+    struct TrieNode {
+        std::vector<TrieNode*> children = std::vector<TrieNode*>(27, nullptr);
+        int time = 0;
+        std::string sentence;
+    };
+
+    TrieNode* root = nullptr;
+    std::string inputStr;
+
+    void insert(const std::string& sentence, int time = 1) {
+        auto node = root;
+
+        for (const auto ch : sentence) {
+            int index = ch - 'a';
+            if (ch == ' ') {
+                index = 26;
+            }
+
+            if (!node->children[index]) {
+                node->children[index] = new TrieNode();
+            }
+
+            node = node->children[index];
+        }
+
+        node->sentence = sentence;
+        node->time += time;
+    }
+
+    void dfs(TrieNode* node, 
+             std::vector<std::pair<int, std::string>>& outputs) {
+        // base case
+        if (!node) {
+            return;
+        }
+
+        if (!node->sentence.empty()) {
+            outputs.push_back({node->time, node->sentence});
+        }
+
+        for (const auto child : node->children) {
+            if (!child) {
+                continue;
+            }
+            
+            dfs(child, outputs);
+        }
+    }
+
+public:
+    AutocompleteSystem(vector<string>& sentences, vector<int>& times) {
+        // edge case
+        if (sentences.size() != times.size()) {
+            return;
+        }
+
+        root = new TrieNode();
+
+        const int n = sentences.size();
+        for (int i = 0; i < n; ++i) {
+            insert(sentences[i], times[i]);
+        }
+    }
+    
+    vector<string> input(char c) {
+        if (c == '#') {
+            insert(inputStr);
+            inputStr.clear();
+            return {};
+        }
+
+        inputStr.push_back(c);
+
+        auto node = root;
+
+        for (const auto ch : inputStr) {
+            int index = ch - 'a';
+            if (ch == ' ') {
+                index = 26;
+            }
+
+            if (!node->children[index]) {
+                return {};
+            }
+
+            node = node->children[index];
+        }
+
+        std::vector<std::pair<int, std::string>> outputs;
+
+        dfs(node, outputs);
+
+        std::sort(outputs.begin(), outputs.end(), [](const auto& a, const auto& b) {
+            if (a.first == b.first) {
+                return a.second < b.second;
+            }
+
+            return a.first > b.first;
+        });
+
+        std::vector<std::string> res;
+        for (int i = 0; i < std::min(3, (int)outputs.size()); ++i) {
+            res.push_back(outputs[i].second);
+        }
+
+        return res;
+    }
+};
+
+/**
+ * Your AutocompleteSystem object will be instantiated and called as such:
+ * AutocompleteSystem* obj = new AutocompleteSystem(sentences, times);
+ * vector<string> param_1 = obj->input(c);
+ */
 ```
 
 ### []()
