@@ -1633,12 +1633,9 @@ public:
         while (left < right) {
             res = std::max(res, (right - left) * std::min(height[left], height[right]));
 
-            if (height[left] < height[right]) {
+            if (height[left] <= height[right]) {
                 ++left;
             } else if (height[left] > height[right]) {
-                --right;
-            } else /*if (height[left] == height[right])*/ {
-                ++left;
                 --right;
             }
         }
@@ -15555,6 +15552,9 @@ private:
             res.insert(node->word);
         }
 
+        // make a decision
+        board[i][j] = '#';
+
         for (const auto& [dx, dy] : directions) {
             int x = i + dx;
             int y = j + dy;
@@ -15568,14 +15568,11 @@ private:
                 continue;
             }
 
-            // make a decision
-            board[i][j] = '#';
-
             backtrack(board, node, x, y, res);
-
-            // cancel decision
-            board[i][j] = ch;
         }
+
+        // cancel decision
+        board[i][j] = ch;
     }
 
 public:
@@ -17895,10 +17892,83 @@ public:
  */
 ```
 
-### []()
+### [42. Trapping Rain Water](https://leetcode.com/problems/trapping-rain-water/)
+
+#### tag - 好题，思路很巧妙
+
+#### dp
 
 ```cpp
+class Solution {
+public:
+    int trap(vector<int>& height) {
+        // edge case
+        if (height.size() < 3) {
+            return 0;
+        }
 
+        const int n = height.size();
+
+        // leftMax[i]: maximum height in height[0...i]
+        // rightMax[i]: maximum height in height[i...n - 1]
+        std::vector<int> leftMax(n, 0);
+        std::vector<int> rightMax(n, 0);
+
+        for (int i = 1; i < n; ++i) {
+            leftMax[i] = std::max(leftMax[i - 1], height[i - 1]);
+        }
+
+        for (int i = n - 2; i >= 0; --i) {
+            rightMax[i] = std::max(rightMax[i + 1], height[i + 1]);
+        }
+
+        int res = 0;
+
+        for (int i = 1; i < n - 1; ++i) {
+            res += std::max(0, std::min(leftMax[i], rightMax[i]) - height[i]);
+        }
+
+        return res;
+    }
+};
+```
+
+#### 双指针
+
+```cpp
+class Solution {
+public:
+    int trap(vector<int>& height) {
+        // edge case
+        if (height.size() < 3) {
+            return 0;
+        }
+
+        const int n = height.size();
+
+        int left = 0;
+        int right = n - 1;
+
+        int leftMax = 0;
+        int rightMax = 0;
+        int res = 0;
+
+        while (left < right) {
+            leftMax = std::max(leftMax, height[left]);
+            rightMax = std::max(rightMax, height[right]);
+
+            if (leftMax < rightMax) {
+                res += leftMax - height[left];
+                ++left;
+            } else {
+                res += rightMax - height[right];
+                --right;
+            }
+        }
+
+        return res;
+    }
+};
 ```
 
 ### []()
