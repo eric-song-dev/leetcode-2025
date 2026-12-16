@@ -16324,7 +16324,6 @@ private:
             res = path;
             return;
         }
-
         
         if (root->left) {
             // make a decision
@@ -17969,6 +17968,1033 @@ public:
         return res;
     }
 };
+```
+
+### [407. Trapping Rain Water II](https://leetcode.com/problems/trapping-rain-water-ii/)
+
+#### tag - 好题，非常牛的思路，Min Heap + Multi-source BFS
+
+```cpp
+class Solution {
+private:
+    static inline const std::vector<std::pair<int, int>> directions = {
+        {1, 0},
+        {-1, 0},
+        {0, 1},
+        {0, -1},
+    };
+
+public:
+    int trapRainWater(vector<vector<int>>& heightMap) {
+        // edge case
+        if (heightMap.size() < 3 || heightMap[0].size() < 3) {
+            return 0;
+        }
+
+        const int m = heightMap.size();
+        const int n = heightMap[0].size();
+
+        // {height, row, column}
+        using Node = std::tuple<int, int, int>;
+        std::priority_queue<Node, std::vector<Node>, std::greater<Node>> pq;
+
+        std::vector<std::vector<bool>> visited(m, std::vector<bool>(n, false));
+
+        // initialize: push all boundary cells into min heap
+        for (int i = 0; i < m; ++i) {
+            for (int j = 0; j < n; ++j) {
+                if (i == 0 || i == m - 1 ||
+                    j == 0 || j == n - 1) {
+                    pq.push({heightMap[i][j], i, j});
+                    visited[i][j] = true;
+                }
+            }
+        }
+
+        int res = 0;
+
+        while (!pq.empty()) {
+            auto [height, i, j] = pq.top();
+            pq.pop();
+
+            for (const auto& [dx, dy] : directions) {
+                const int x = i + dx;
+                const int y = j + dy;
+
+                if (x < 0 || x >= m ||
+                    y < 0 || y >= n) {
+                    continue;
+                }
+
+                if (visited[x][y]) {
+                    continue;
+                }
+
+                int nextHeight = heightMap[x][y];
+                res += std::max(0, height - nextHeight);
+
+                pq.push({std::max(height, nextHeight), x, y});
+                visited[x][y] = true;
+            }
+        }
+
+        return res;
+    }
+};
+
+/*
+time complexity: O(m * n * log(m * n))
+space complexity: O(m * n)
+*/
+```
+
+### [778. Swim in Rising Water](https://leetcode.com/problems/swim-in-rising-water/)
+
+#### tag - 这道题其实可以不做 Relaxation。778 是一个比较特殊的 Dijkstra 问题。Min Heap 保证节点按照 time 从小到大取出，因此第一次发现某个节点时，就已经找到了到达它的最优水位。所以完全可以用我注释的代码，或者直接用一个 visited
+
+```cpp
+class Solution {
+private:
+    static inline const std::vector<std::pair<int, int>> directions = {
+        {0, 1},
+        {0, -1},
+        {1, 0},
+        {-1, 0},
+    };
+
+public:
+    int swimInWater(vector<vector<int>>& grid) {
+        // edge case
+        if (grid.empty() || grid.size() != grid[0].size()) {
+            return 0;
+        }
+
+        const int n = grid.size();
+        std::vector<std::vector<int>> times(n, std::vector<int>(n, INT_MAX));
+
+        // {time, i, j}
+        using Node = std::tuple<int, int, int>;
+        std::priority_queue<Node, std::vector<Node>, std::greater<Node>> pq;
+        
+        pq.push({grid[0][0], 0, 0});
+        times[0][0] = grid[0][0];
+
+        while (!pq.empty()) {
+            auto [time, i, j] = pq.top();
+            pq.pop();
+
+            if (time > times[i][j]) {
+                continue;
+            }
+
+            if (i == n - 1 && j == n - 1) {
+                break;
+            }
+
+            for (const auto& [dx, dy] : directions) {
+                const auto x = i + dx;
+                const auto y = j + dy;
+
+                if (x < 0 || x >= n ||
+                    y < 0 || y >= n) {
+                    continue;
+                }
+
+                // if (times[x][y] != INT_MAX) {
+                //     continue;
+                // }
+
+                auto newTime = std::max(time, grid[x][y]);
+                if (newTime < times[x][y]) {
+                    times[x][y] = newTime;
+                    pq.push({newTime, x, y});
+                }
+            }
+        }
+
+        return times[n - 1][n - 1];
+    }
+};
+
+/*
+find a fastest path from (0, 0) to (n - 1, n - 1), and res will be the max num of this path since the speed is limitless
+*/
+```
+
+### [84. Largest Rectangle in Histogram](https://leetcode.com/problems/largest-rectangle-in-histogram/)
+
+#### tag - 单调栈的又一经典运用，需要理解，但原理和之前的几道题有些类似，从 i 出发，寻找 left 和 right 比 heights[i] 小的，也是先构造 left 和 right 数组，最后重新遍历一遍数组得到答案
+
+```cpp
+class Solution {
+public:
+    int largestRectangleArea(vector<int>& heights) {
+        // edge case
+        if (heights.empty()) {
+            return 0;
+        }
+
+        const int n = heights.size();
+
+        // left[i]: index of the first smaller element to the left
+        // right[i]: index of the first smaller element to the right
+        std::vector<int> left(n, -1);
+        std::vector<int> right(n, n);
+
+        std::stack<int> stk;
+
+        for (int i = 0; i < n; ++i) {
+            while (!stk.empty() && heights[stk.top()] >= heights[i]) {
+                stk.pop();
+            }
+
+            if (!stk.empty()) {
+                left[i] = stk.top();
+            }
+
+            stk.push(i);
+        }
+
+        while (!stk.empty()) {
+            stk.pop();
+        }
+
+        for (int i = n - 1; i >= 0; --i) {
+            while (!stk.empty() && heights[stk.top()] >= heights[i]) {
+                stk.pop();
+            }
+
+            if (!stk.empty()) {
+                right[i] = stk.top();
+            }
+
+            stk.push(i);
+        }
+
+        int res = 0;
+
+        for (int i = 0; i < n; ++i) {
+            int width = right[i] - left[i] - 1;
+            res = std::max(res, heights[i] * width);
+        }
+
+        return res;
+    }
+};
+```
+
+### [85. Maximal Rectangle](https://leetcode.com/problems/maximal-rectangle/)
+
+#### tag - 思路太难了，直接背吧... 子问题可以直接复用上一题 84 的代码
+
+```cpp
+class Solution {
+private:
+    int largestRectangleArea(const vector<int>& heights) {
+        // edge case
+        if (heights.empty()) {
+            return 0;
+        }
+
+        const int n = heights.size();
+
+        // left[i]: index of the first smaller element to the left
+        // right[i]: index of the first smaller element to the right
+        std::vector<int> left(n, -1);
+        std::vector<int> right(n, n);
+
+        std::stack<int> stk;
+
+        for (int i = 0; i < n; ++i) {
+            while (!stk.empty() && heights[stk.top()] >= heights[i]) {
+                stk.pop();
+            }
+
+            if (!stk.empty()) {
+                left[i] = stk.top();
+            }
+
+            stk.push(i);
+        }
+
+        while (!stk.empty()) {
+            stk.pop();
+        }
+
+        for (int i = n - 1; i >= 0; --i) {
+            while (!stk.empty() && heights[stk.top()] >= heights[i]) {
+                stk.pop();
+            }
+
+            if (!stk.empty()) {
+                right[i] = stk.top();
+            }
+
+            stk.push(i);
+        }
+
+        int res = 0;
+
+        for (int i = 0; i < n; ++i) {
+            int width = right[i] - left[i] - 1;
+            res = std::max(res, heights[i] * width);
+        }
+
+        return res;
+    }
+
+public:
+    int maximalRectangle(vector<vector<char>>& matrix) {
+        // edge case
+        if (matrix.empty() || matrix[0].empty()) {
+            return 0;
+        }
+
+        const int m = matrix.size();
+        const int n = matrix[0].size();
+        
+        std::vector<int> heights(n, 0);
+
+        int res = 0;
+
+        for (int i = 0; i < m; ++i) {
+            for (int j = 0; j < n; ++j) {
+                if (matrix[i][j] == '1') {
+                    ++heights[j];
+                } else {
+                    heights[j] = 0;
+                }
+            }
+
+            res = std::max(res, largestRectangleArea(heights));
+        }
+
+        return res;
+    }
+};
+```
+
+### [3026. Maximum Good Subarray Sum](https://leetcode.com/problems/maximum-good-subarray-sum/)
+
+#### tag - 这道题思路太巧妙了，完全是 LeetCode 560. Subarray Sum Equals K 的进化版，虽然都是用的 prefix + hashmap。但这道题的 Hash Map 存储的是最小前缀和，而不是出现次数。我一开始想的是 Hash Map 里存的 left 的 index，但存 MinPrefix 又简单又易懂，还保证了 left < right。绝对的好题，需要多做。
+
+#### TLE
+
+```cpp
+class Solution {
+public:
+    long long maximumSubarraySum(vector<int>& nums, int k) {
+        // edge case
+        if (nums.empty() || k <= 0) {
+            return -1; // error code
+        }
+
+        const int n = nums.size();
+
+        std::vector<long long> prefix(n + 1, 0);
+        for (int i = 1; i <= n; ++i) {
+            prefix[i] = prefix[i - 1] + nums[i - 1];
+        }
+
+        long long res = LLONG_MIN;
+        // [left, right)
+        for (int right = 1; right <= n; ++right) {
+            for (int left = 0; left < right; ++left) {
+                if (std::abs(nums[left] - nums[right - 1]) == k) {
+                    res = std::max(res, prefix[right] - prefix[left]);
+                }
+            }
+        }
+
+        return res == LLONG_MIN ? 0 : res;
+    }
+};
+
+/*
+time complexity: O(n * n)
+space complexity: O(n)
+*/
+```
+
+#### prefix + hashmap
+
+```cpp
+class Solution {
+public:
+    long long maximumSubarraySum(vector<int>& nums, int k) {
+        // edge case
+        if (nums.empty() || k <= 0) {
+            return -1; // error code
+        }
+
+        const int n = nums.size();
+
+        std::vector<long long> prefix(n + 1, 0);
+
+        std::unordered_map<int, long long> num2MinPrefix;
+
+        long long res = LLONG_MIN;
+        // [left, right)
+        for (int right = 1; right <= n; ++right) {
+            prefix[right] = prefix[right - 1] + nums[right - 1];
+
+            const int num = nums[right - 1];
+
+            const int target1 = num - k;
+            const int target2 = num + k;
+
+            for (const auto target : {target1, target2}) {
+                if (num2MinPrefix.count(target)) {
+                    res = std::max(res, prefix[right] - num2MinPrefix[target]);
+                }
+            }
+
+            // update num2MinPrefix
+            if (!num2MinPrefix.count(num)) {
+                num2MinPrefix[num] = prefix[right - 1];
+            } else {
+                num2MinPrefix[num] = std::min(num2MinPrefix[num], prefix[right - 1]);
+            }
+        }
+
+        return res == LLONG_MIN ? 0 : res;
+    }
+};
+
+/*
+time complexity: O(n)
+space complexity: O(n)
+
+nums[right - 1] = nums[left] + k or nums[left] - k
+*/
+```
+
+### [204. Count Primes](https://leetcode.com/problems/count-primes/)
+
+#### brute force, TLE
+
+```cpp
+class Solution {
+private:
+    bool isPrime(int n) {
+        if (n <= 1) {
+            return false;
+        }
+
+        for (int i = 2; i <= n / i; ++i) {
+            if (n % i == 0) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+public:
+    int countPrimes(int n) {
+        // edge case
+        if (n < 0) {
+            return -1;
+        }
+
+        int res = 0;
+
+        for (int i = 2; i < n; ++i) {
+            if (isPrime(i)) {
+                ++res;
+            }
+        }
+
+        return res;
+    }
+};
+```
+
+### [1293. Shortest Path in a Grid with Obstacles Elimination](https://leetcode.com/problems/shortest-path-in-a-grid-with-obstacles-elimination/)
+
+#### tag - 好题，三维状态的 bfs，等于给普通网格 bfs 多加了个状态
+
+```cpp
+class Solution {
+private:
+    static inline const std::vector<std::pair<int, int>> directions = {
+        {0, 1},
+        {0, -1},
+        {1, 0},
+        {-1, 0},
+    };
+
+public:
+    int shortestPath(vector<vector<int>>& grid, int k) {
+        // edge case
+        if (grid.empty() || grid[0].empty() || k < 0) {
+            return -1;
+        }
+
+        const int m = grid.size();
+        const int n = grid[0].size();
+
+        // {i, j, remaining eliminations}
+        using Node = std::tuple<int, int, int>;
+        std::queue<Node> q;
+
+        std::vector<std::vector<std::vector<bool>>> visited(
+            m, std::vector<std::vector<bool>>(
+                n, std::vector<bool>(k + 1, false)
+            )
+        );
+
+        q.push({0, 0, k});
+        visited[0][0][k] = true;
+
+        int steps = 0;
+
+        while (!q.empty()) {
+            auto size = q.size();
+
+            while (size--) {
+                auto [i, j, remaining] = q.front();
+                q.pop();
+
+                if (i == m - 1 && j == n - 1) {
+                    return steps;
+                }
+
+                for (const auto& [dx, dy] : directions) {
+                    const auto x = i + dx;
+                    const auto y = j + dy;
+
+                    if (x < 0 || x >= m ||
+                        y < 0 || y >= n) {
+                        continue;
+                    }
+
+                    int nextRemaining = remaining - grid[x][y];
+
+                    if (nextRemaining < 0) {
+                        continue;
+                    }
+
+                    if (visited[x][y][nextRemaining]) {
+                        continue;
+                    }
+
+                    q.push({x, y, nextRemaining});
+                    visited[x][y][nextRemaining] = true;
+                }
+            }
+
+            ++steps;
+        }
+
+        return -1;
+    }
+};
+
+/*
+time complexity: O(m * n * k)
+space complexity: O(m * n * k)
+*/
+```
+
+### [444. Sequence Reconstruction](https://leetcode.com/problems/sequence-reconstruction/)
+
+#### tag - 好题，我挺喜欢的
+
+```cpp
+class Solution {
+public:
+    bool sequenceReconstruction(vector<int>& nums, vector<vector<int>>& sequences) {
+        // edge case
+        if (nums.empty() || sequences.empty()) {
+            return false;
+        }
+
+        const int n = nums.size();
+
+        // build a directed adjacency list
+        std::vector<std::vector<int>> graph(n + 1);
+        std::vector<int> indegree(n + 1, 0);
+
+        for (const auto& sequence : sequences) {
+            for (int i = 1; i < sequence.size(); ++i) {
+                graph[sequence[i - 1]].push_back(sequence[i]);
+                ++indegree[sequence[i]];
+            }
+        }
+
+        std::queue<int> q;
+        q.push(nums[0]);
+
+        int i = 0;
+
+        while (!q.empty()) {
+            if (q.size() != 1) {
+                return false;
+            }
+
+            auto cur = q.front();
+            q.pop();
+
+            if (cur != nums[i++]) {
+                return false;
+            }
+
+            for (const auto neighbor : graph[cur]) {
+                --indegree[neighbor];
+                if (indegree[neighbor] == 0) {
+                    q.push(neighbor);
+                }
+            }
+        }
+
+        return i == n;
+    }
+};
+
+/*
+time complexity: O(V + E), where V is n, E is the total number of directed edges
+space complexity: O(V + E)
+*/
+```
+
+### [2392. Build a Matrix With Conditions](https://leetcode.com/problems/build-a-matrix-with-conditions/)
+
+#### tag - 好题，最后构建 res 挺难的，挺绕
+
+```cpp
+class Solution {
+private:
+    std::vector<int> topologicalSort(int k, const std::vector<std::vector<int>>& conditions) {
+        // build a directed adjacency list
+        std::vector<std::vector<int>> graph(k + 1);
+        std::vector<int> indegree(k + 1, 0);
+
+        for (const auto& condition : conditions) {
+            const int from = condition[0];
+            const int to = condition[1];
+
+            graph[from].push_back(to);
+            ++indegree[to];
+        }
+
+        // initialize the queue
+        std::queue<int> q;
+
+        for (int i = 1; i <= k; ++i) {
+            if (indegree[i] == 0) {
+                q.push(i);
+            }
+        }
+
+        std::vector<int> order;
+
+        while (!q.empty()) {
+            auto cur = q.front();
+            q.pop();
+
+            order.push_back(cur);
+
+            for (const auto neighbor : graph[cur]) {
+                --indegree[neighbor];
+
+                if (indegree[neighbor] == 0) {
+                    q.push(neighbor);
+                }
+            }
+        }
+
+        if (order.size() != k) {
+            return {};
+        }
+
+        return order;
+    }
+
+public:
+    vector<vector<int>> buildMatrix(int k, vector<vector<int>>& rowConditions, vector<vector<int>>& colConditions) {
+        // topological sort
+        auto rowOrder = topologicalSort(k, rowConditions);
+        auto colOrder = topologicalSort(k, colConditions);
+
+        if (rowOrder.empty() || colOrder.empty()) {
+            return {};
+        }
+
+        std::vector<int> rowPos(k + 1);
+        std::vector<int> colPos(k + 1);
+
+        for (int i = 1; i < k; ++i) {
+            rowPos[rowOrder[i]] = i;
+            colPos[colOrder[i]] = i;
+        }
+
+        std::vector<std::vector<int>> res(k, std::vector<int>(k, 0));
+
+        for (int num = 1; num <= k; ++num) {
+            res[rowPos[num]][colPos[num]] = num;
+        }
+
+        return res;
+    }
+};
+```
+
+### [3360. Stone Removal Game](https://leetcode.com/problems/stone-removal-game/)
+
+#### tag - 就是模拟题
+
+```cpp
+class Solution {
+public:
+    bool canAliceWin(int n) {
+        int take = 10;
+        bool aliceTurn = true;
+
+        while (n >= take) {
+            n -= take;
+            --take;
+            aliceTurn = !aliceTurn;
+        }
+
+        return !aliceTurn;
+    }
+};
+```
+
+### [2337. Move Pieces to Obtain a String](https://leetcode.com/problems/move-pieces-to-obtain-a-string/)
+
+#### tag - 好题，双指针，思路很巧妙，注意三个条件，1. 两个字符必须相同。2. 如果字符是 L，它的初始下标必须大于或等于目标下标。3. 如果字符是 R，它的初始下标必须小于或等于目标下标。
+
+```cpp
+class Solution {
+public:
+    bool canChange(string start, string target) {
+        // edge case
+        if (start.size() != target.size()) {
+            return false;
+        }
+
+        const int n = start.size();
+
+        int i = 0;
+        int j = 0;
+
+        while (i < n || j < n) {
+            while (i < n && start[i] == '_') {
+                ++i;
+            }
+
+            while (j < n && target[j] == '_') {
+                ++j;
+            }
+
+            if (start[i] != target[j]) {
+                return false;
+            }
+
+            if (start[i] == 'L' && i < j) {
+                return false;
+            }
+
+            if (start[i] == 'R' && i > j) {
+                return false;
+            }
+
+            ++i;
+            ++j;
+        }
+
+        return true;
+    }
+};
+```
+
+### [777. Swap Adjacent in LR String](https://leetcode.com/problems/swap-adjacent-in-lr-string/)
+
+#### tag - 和上一题 2337 一模一样
+
+```cpp
+class Solution {
+public:
+    bool canTransform(string start, string result) {
+        // edge case
+        if (start.size() != result.size()) {
+            return false;
+        }
+
+        const int n = start.size();
+
+        int i = 0;
+        int j = 0;
+
+        while (i < n || j < n) {
+            while (i < n && start[i] == 'X') {
+                ++i;
+            }
+
+            while (j < n && result[j] == 'X') {
+                ++j;
+            }
+
+            if (start[i] != result[j]) {
+                return false;
+            }
+
+            if (start[i] == 'L' && i < j) {
+                return false;
+            }
+
+            if (start[i] == 'R' && i > j) {
+                return false;
+            }
+
+            ++i;
+            ++j;
+        }
+
+        return true;
+    }
+};
+```
+
+### [354. Russian Doll Envelopes](https://leetcode.com/problems/russian-doll-envelopes/)
+
+#### tag - 好题，思路很巧妙，先排序，然后就是 leetcode 300. Longest Increasing Subsequence 的做法，需要多做。排序规则和 LIS 的模板代码都要琢磨
+
+```cpp
+class Solution {
+public:
+    int maxEnvelopes(vector<vector<int>>& envelopes) {
+        // edge case
+        if (envelopes.empty()) return 0;
+
+        std::sort(envelopes.begin(), 
+                  envelopes.end(), 
+                  [](const auto& a, const auto& b) {
+            if (a[0] == b[0]) {
+                return a[1] > b[1];
+            }
+
+            return a[0] < b[0];
+        });
+
+        // tails[i] represents the smallest possible ending value of an increasing subsequence of length i + 1
+        std::vector<int> tails;
+
+        for (const auto& envelope : envelopes) {
+            auto height = envelope[1];
+
+            auto it = std::lower_bound(tails.begin(), tails.end(), height);
+
+            if (it == tails.end()) {
+                tails.push_back(height);
+            } else {
+                *it = height;
+            }
+        }
+
+        return tails.size();
+    }
+};
+```
+
+### []()
+
+```cpp
+
+```
+
+### []()
+
+```cpp
+
+```
+
+### []()
+
+```cpp
+
+```
+
+### []()
+
+```cpp
+
+```
+
+### []()
+
+```cpp
+
+```
+
+### []()
+
+```cpp
+
+```
+
+### []()
+
+```cpp
+
+```
+
+### []()
+
+```cpp
+
+```
+
+### []()
+
+```cpp
+
+```
+
+### []()
+
+```cpp
+
+```
+
+### []()
+
+```cpp
+
+```
+
+### []()
+
+```cpp
+
+```
+
+### []()
+
+```cpp
+
+```
+
+### []()
+
+```cpp
+
+```
+
+### []()
+
+```cpp
+
+```
+
+### []()
+
+```cpp
+
+```
+
+### []()
+
+```cpp
+
+```
+
+### []()
+
+```cpp
+
+```
+
+### []()
+
+```cpp
+
+```
+
+### []()
+
+```cpp
+
+```
+
+### []()
+
+```cpp
+
+```
+
+### []()
+
+```cpp
+
+```
+
+### []()
+
+```cpp
+
+```
+
+### []()
+
+```cpp
+
+```
+
+### []()
+
+```cpp
+
+```
+
+### []()
+
+```cpp
+
+```
+
+### []()
+
+```cpp
+
+```
+
+### []()
+
+```cpp
+
+```
+
+### []()
+
+```cpp
+
+```
+
+### []()
+
+```cpp
+
+```
+
+### []()
+
+```cpp
+
+```
+
+### []()
+
+```cpp
+
+```
+
+### []()
+
+```cpp
+
 ```
 
 ### []()
