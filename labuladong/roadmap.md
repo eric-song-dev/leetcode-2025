@@ -18799,10 +18799,63 @@ public:
 };
 ```
 
-### []()
+### [1791. Find Center of Star Graph](https://leetcode.com/problems/find-center-of-star-graph/)
+
+#### degree 数组
 
 ```cpp
+class Solution {
+public:
+    int findCenter(vector<vector<int>>& edges) {
+        const int n = edges.size() + 1;
 
+        // edge case
+        if (n == 0 || n == 2) {
+            return -1;
+        }
+
+        if (n == 1) {
+            return 1;
+        }
+
+        std::vector<int> degree(n + 1, 0);
+        for (const auto& edge : edges) {
+            const auto u = edge[0];
+            const auto v = edge[1];
+
+            ++degree[u];
+            ++degree[v];
+
+            if (degree[u] == n - 1) {
+                return u;
+            }
+
+            if (degree[v] == n - 1) {
+                return v;
+            }
+        }
+
+        return -1;
+    }
+};
+```
+
+#### 优化版
+
+```cpp
+class Solution {
+public:
+    int findCenter(vector<vector<int>>& edges) {
+        const int u = edges[0][0];
+        const int v = edges[0][1];
+
+        if (u == edges[1][0] || u == edges[1][1]) {
+            return u;
+        } else {
+            return v;
+        }
+    }
+};
 ```
 
 ### []()
