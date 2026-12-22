@@ -3959,39 +3959,54 @@ public:
 ```cpp
 class Solution {
 private:
-    std::unordered_set<std::string> wordSet;
-    std::unordered_map<int, std::vector<std::string>> memo;
+    // returns all possible sentences formed from s[startIndex...n-1].
+    std::vector<std::string> dfs(const std::string& s,
+                                 const std::unordered_set<std::string>& words, 
+                                 int startIndex,
+                                 std::unordered_map<int, std::vector<std::string>>& memo) {
+        if (startIndex == s.size()) {
+            return {""};
+        }
 
-public:
-    vector<string> wordBreak(string s, vector<string>& wordDict) {
-        wordSet.insert(wordDict.begin(), wordDict.end());
-        return dfs(s, 0);
-    }
-
-    std::vector<std::string> dfs(const std::string& s, int start) {
-        if (memo.count(start)) return memo[start];
+        if (memo.count(startIndex)) {
+            return memo[startIndex];
+        }
 
         std::vector<std::string> res;
 
-        // base
-        if (start == s.size()) {
-            res.push_back("");
-            return res;
-        }
+        for (int i = startIndex + 1; i <= s.size(); ++i) {
+            const auto subStr = s.substr(startIndex, i - startIndex);
+            if (!words.count(subStr)) {
+                continue;
+            }
 
-        for (int end = start + 1; end <= s.size(); ++end) {
-            auto word = s.substr(start, end - start);
-            if (!wordSet.count(word)) continue;
+            const auto sentences = dfs(s, words, i, memo);
 
-            auto remainingWordList = dfs(s, end);
-
-            for (const auto& remainingWord : remainingWordList) {
-                res.push_back(word + (remainingWord.empty() ? "" : " ") + remainingWord);
+            for (const auto& sentence : sentences) {
+                if (sentence.empty()) {
+                    res.push_back(subStr);
+                } else {
+                    res.push_back(subStr + " " + sentence);
+                }
             }
         }
 
-        memo[start] = res;
-        return memo[start];
+        return memo[startIndex] = res;
+    }
+
+public:
+    vector<string> wordBreak(string s, vector<string>& wordDict) {
+        // edge case
+        if (s.empty() || wordDict.empty()) {
+            return {};
+        }
+
+        const int n = s.size();
+
+        std::unordered_set<std::string> words(wordDict.begin(), wordDict.end());
+        std::unordered_map<int, std::vector<std::string>> memo;
+
+        return dfs(s, words, 0, memo);
     }
 };
 ```
@@ -5884,25 +5899,32 @@ class Solution {
 public:
     bool wordBreak(string s, vector<string>& wordDict) {
         // edge case
-        if (s.empty() || wordDict.empty()) return false;
+        if (s.empty() || wordDict.empty()) {
+            return false;
+        }
+        
+        const int n = s.size();
 
-        // dp[i] represents if s[0:i] (left close, right open interval) can be segmented into a space-separated sequence of one or more dictionary words
-        // dp[i] = (dp[j] == true && s[j, i] in dict)
-        std::vector<bool> dp(s.size() + 1, false);
+        std::unordered_set<std::string> words(wordDict.begin(), wordDict.end());
+
+        // define dp table
+        // dp[i] represents if s[0...i - 1] can be segmented into a space-separated sequence of one or more dictionary words
+        // dp[i] = (dp[j] == true && wordDict.count(s.substr(i, i - j)))
+        std::vector<bool> dp(n + 1, false);
+
+        // initialize dp table
         dp[0] = true;
 
-        const std::unordered_set<std::string> dict(wordDict.begin(), wordDict.end());
-
-        for (int i =1; i <= s.size(); ++i) {
+        for (int i = 1; i <= n; ++i) {
             for (int j = 0; j < i; ++j) {
-                if (dp[j] && dict.count(s.substr(j, i - j))) {
-                    dp[i] = true;
+                dp[i] = (dp[j] && words.count(s.substr(j, i - j)));
+                if (dp[i]) {
                     break;
                 }
             }
         }
 
-        return dp[s.size()];
+        return dp[n];
     }
 };
 
@@ -18858,40 +18880,369 @@ public:
 };
 ```
 
-### []()
+### [168. Excel Sheet Column Title](https://leetcode.com/problems/excel-sheet-column-title/)
+
+#### tag - 第一次面试 google 考了这道的变种题，完全不会
 
 ```cpp
+class Solution {
+public:
+    string convertToTitle(int columnNumber) {
+        // edge case
+        if (columnNumber <= 0) {
+            return "";
+        }
 
+        std::string res;
+
+        while (columnNumber > 0) {
+            --columnNumber;
+
+            char letter = columnNumber % 26 + 'A';
+            res.push_back(letter);
+
+            columnNumber /= 26;
+        }
+
+        std::reverse(res.begin(), res.end());
+
+        return res;
+    }
+};
 ```
 
-### []()
+### [32. Longest Valid Parentheses](https://leetcode.com/problems/longest-valid-parentheses/)
+
+#### tag - 这道题直接用 stack 做吧，dp 太难理解了
+
+#### 最开始自己写的栈版本
 
 ```cpp
+class Solution {
+public:
+    int longestValidParentheses(string s) {
+        // edge case
+        if (s.empty()) {
+            return 0;
+        }
 
+        const int n = s.size();
+
+        std::stack<int> stk;
+        int res = 0;
+
+        for (int i = 0; i <= n; ++i) {
+            if (!stk.empty() && i < n && s[stk.top()] == '(' && s[i] == ')') {
+                stk.pop();
+            } else {
+                res = std::max(res, i - (stk.empty() ? -1 : stk.top()) - 1);
+                stk.push(i);
+            }
+        }
+
+        return res;
+    }
+};
 ```
 
-### []()
+#### 另一个 stack 版本
 
 ```cpp
+class Solution {
+public:
+    int longestValidParentheses(string s) {
+        // edge case
+        if (s.empty()) {
+            return 0;
+        }
 
+        const int n = s.size();
+
+        std::stack<int> stk;
+        stk.push(-1);
+        int res = 0;
+
+        for (int i = 0; i < n; ++i) {
+            if (s[i] == '(') {
+                stk.push(i);
+            } else {
+                stk.pop();
+
+                if (stk.empty()) {
+                    stk.push(i);
+                } else {
+                    res = std::max(res, i - stk.top());
+                }
+            }
+        }
+
+        return res;
+    }
+};
 ```
 
-### []()
+### [118. Pascal's Triangle](https://leetcode.com/problems/pascals-triangle/)
+
+#### tag - 纯模拟题
 
 ```cpp
+class Solution {
+public:
+    vector<vector<int>> generate(int numRows) {
+        // edge case
+        if (numRows < 1) {
+            return {};
+        } else if (numRows == 1) {
+            return {{1}};
+        }
 
+        std::vector<std::vector<int>> res(numRows);
+        res[0] = {1};
+        res[1] = {1, 1};
+
+        for (int row = 2; row < numRows; ++row) {
+            res[row].resize(row + 1);
+            res[row][0] = 1;
+            res[row][row] = 1;
+
+            for (int i = 1; i < row; ++i) {
+                res[row][i] = res[row - 1][i - 1] + res[row - 1][i];
+            }
+        }
+
+        return res;
+    }
+};
 ```
 
-### []()
+### [68. Text Justification](https://leetcode.com/problems/text-justification/)
+
+#### tag - 纯模拟题，挺无聊的
 
 ```cpp
+class Solution {
+public:
+    vector<string> fullJustify(vector<string>& words, int maxWidth) {
+        // edge case
+        if (words.empty() || maxWidth <= 0) {
+            return {};
+        }
 
+        const int n = words.size();
+        std::vector<std::string> res;
+
+        // [left, right)
+        int left = 0;
+
+        while (left < n) {
+            int right = left;
+            int totalChars = 0;
+
+            while (right < n 
+                   && totalChars + words[right].size() + (right - left) <= maxWidth) {
+                totalChars += words[right].size();
+                ++right;
+            }
+
+            int totalSpaces = maxWidth - totalChars;
+            int wordCount = right - left;
+
+            std::string line;
+
+            if (right == n || wordCount == 1) {
+                for (int i = left; i < right; ++i) {
+                    line += words[i];
+
+                    if (i == right - 1) {
+                        break;
+                    }
+
+                    line += ' ';
+                }
+
+                line += std::string(maxWidth - line.size(), ' ');
+            } else {
+                // distribute spaces evenly
+                int gaps = wordCount - 1;
+                int spacesPerGap = totalSpaces / gaps;
+                int extraSpaces = totalSpaces % gaps;
+
+                for (int i = left; i < right; ++i) {
+                    line += words[i];
+
+                    if (i == right - 1) {
+                        break;
+                    }
+
+                    int spaces = spacesPerGap;
+
+                    if (extraSpaces > 0) {
+                        ++spaces;
+                        --extraSpaces;
+                    }
+
+                    line += std::string(spaces, ' ');
+                }
+            }
+
+            res.push_back(std::move(line));
+            left = right;
+        }
+
+        return res;
+    }
+};
 ```
 
-### []()
+### [123. Best Time to Buy and Sell Stock III](https://leetcode.com/problems/best-time-to-buy-and-sell-stock-iii/)
+
+#### tag - 好题，要应用到状态机，关键点在于是 at most 两次交易，所以可以把 second buy 也当作 first buy 来初始化
 
 ```cpp
+class Solution {
+public:
+    int maxProfit(vector<int>& prices) {
+        // edge case
+        if (prices.size() <= 1) {
+            return 0;
+        }
 
+        const int n = prices.size();
+
+        // define dp table
+        // dp[i][0]: no transactions
+        // dp[i][1]: first buy
+        // dp[i][2]: first sell
+        // dp[i][3]: second buy
+        // dp[i][4]: second sell
+        std::vector<std::vector<int>> dp(n + 1, std::vector<int>(5, 0));
+
+        // initialize dp table
+        dp[1][0] = 0;
+        dp[1][1] = -prices[0];
+        dp[1][2] = 0;
+        dp[1][3] = -prices[0];
+        dp[1][4] = 0;
+
+        for (int i = 2; i <= n; ++i) {
+            dp[i][1] = std::max(dp[i - 1][1], -prices[i - 1]);
+            dp[i][2] = std::max(dp[i - 1][2], dp[i - 1][1] + prices[i - 1]);
+            dp[i][3] = std::max(dp[i - 1][3], dp[i - 1][2] - prices[i - 1]);
+            dp[i][4] = std::max(dp[i - 1][4], dp[i - 1][3] + prices[i - 1]);
+        }
+
+        return dp[n][4];
+    }
+};
+```
+
+### [188. Best Time to Buy and Sell Stock IV](https://leetcode.com/problems/best-time-to-buy-and-sell-stock-iv/)
+
+#### tag - 上一题 leetcode 123 的拓展，注意 j 从 1 开始遍历
+
+```cpp
+class Solution {
+public:
+    int maxProfit(int k, vector<int>& prices) {
+        // edge case
+        if (prices.size() <= 1 || k <= 0) {
+            return 0;
+        }
+
+        const int n = prices.size();
+
+        // define dp table
+        // dp[i][0]: no transactions
+        // dp[i][j]: buy if j is odd, sell if j is even (j > 0)
+        std::vector<std::vector<int>> dp(n + 1, std::vector<int>(2 * k + 1, 0));
+
+        // initialize dp table
+        for (int j = 1; j < 2 * k + 1; ++j) {
+            if (j % 2 == 1) {
+                dp[1][j] = -prices[0];
+            }
+        }
+
+        for (int i = 2; i <= n; ++i) {
+            for (int j = 1; j < 2 * k + 1; ++j) {
+                if (j % 2 == 0) {
+                    dp[i][j] = std::max(dp[i - 1][j], dp[i - 1][j - 1] + prices[i - 1]);
+                } else {
+                    dp[i][j] = std::max(dp[i - 1][j], dp[i - 1][j - 1] - prices[i - 1]);
+                }
+            }
+        }
+
+        return dp[n][2 * k];
+    }
+};
+```
+
+### [772. Basic Calculator III](https://leetcode.com/problems/basic-calculator-iii/)
+
+#### tag - leetcode 227 的进阶版，加上个 dfs 递归调用就行
+
+```cpp
+class Solution {
+private:
+    int evaluate(const std::string& s, int& i) {
+        const int n = s.size();
+
+        std::stack<int> stk;
+        int res = 0;
+        int num = 0;
+        char prevOp = '+';
+
+        while (i < n) {
+            auto ch = s[i];
+            ++i;
+
+            if (std::isdigit(ch)) {
+                num = num * 10 + (ch - '0');
+            }
+
+            if (ch == '(') {
+                num = evaluate(s, i);
+            }
+
+            if ((!std::isdigit(ch) && ch != '(' && ch != ' ') || i == n) {
+                if (prevOp == '+') {
+                    stk.push(num);
+                } else if (prevOp == '-') {
+                    stk.push(-num);
+                } else if (prevOp == '*') {
+                    auto prev = stk.top();
+                    stk.pop();
+                    stk.push(prev * num);
+                } else if (prevOp == '/') {
+                    auto prev = stk.top();
+                    stk.pop();
+                    stk.push(prev / num);
+                }
+
+                if (ch == ')') {
+                    break;
+                }
+
+                prevOp = ch;
+                num = 0;
+            }
+        }
+
+        while (!stk.empty()) {
+            res += stk.top();
+            stk.pop();
+        }
+
+        return res;
+    }
+
+public:
+    int calculate(string s) {
+        int i = 0;
+        return evaluate(s, i);
+    }
+};
 ```
 
 ### []()
