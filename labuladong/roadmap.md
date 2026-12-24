@@ -19245,16 +19245,129 @@ public:
 };
 ```
 
-### []()
+### [2235. Add Two Integers](https://leetcode.com/problems/add-two-integers/)
+
+#### tag - are you serious...
 
 ```cpp
-
+class Solution {
+public:
+    int sum(int num1, int num2) {
+        return num1 + num2;
+    }
+};
 ```
 
-### []()
+### [92. Reverse Linked List II](https://leetcode.com/problems/reverse-linked-list-ii/)
+
+#### tag - 好题，可以多做
+
+#### recursive
 
 ```cpp
+/**
+ * Definition for singly-linked list.
+ * struct ListNode {
+ *     int val;
+ *     ListNode *next;
+ *     ListNode() : val(0), next(nullptr) {}
+ *     ListNode(int x) : val(x), next(nullptr) {}
+ *     ListNode(int x, ListNode *next) : val(x), next(next) {}
+ * };
+ */
+class Solution {
+private:
+    ListNode* reverse(ListNode* node, ListNode* afterRight) {
+        // base case
+        if (!node || node->next == afterRight) {
+            return node;
+        }
 
+        auto newHead = reverse(node->next, afterRight);
+        node->next->next = node;
+        node->next = nullptr;
+
+        return newHead;
+    }
+
+public:
+    ListNode* reverseBetween(ListNode* head, int left, int right) {
+        // edge case
+        if (!head || left == right) {
+            return head;
+        }
+
+        auto dummyHead = new ListNode();
+        dummyHead->next = head;
+
+        auto beforeLeft = dummyHead;
+
+        for (int i = 1; i < left; ++i) {
+            beforeLeft = beforeLeft->next;
+        }
+
+        auto cur = beforeLeft->next;
+        auto afterRight = cur;
+
+        for (int i = left; i <= right; ++i) {
+            afterRight = afterRight->next;
+        }
+
+        auto newHead = reverse(cur, afterRight);
+        beforeLeft->next = newHead;
+        cur->next = afterRight;
+
+        return dummyHead->next;
+    }
+};
+```
+
+#### iterative
+
+```cpp
+/**
+ * Definition for singly-linked list.
+ * struct ListNode {
+ *     int val;
+ *     ListNode *next;
+ *     ListNode() : val(0), next(nullptr) {}
+ *     ListNode(int x) : val(x), next(nullptr) {}
+ *     ListNode(int x, ListNode *next) : val(x), next(next) {}
+ * };
+ */
+class Solution {
+public:
+    ListNode* reverseBetween(ListNode* head, int left, int right) {
+        // edge case
+        if (!head || left == right) {
+            return head;
+        }
+
+        if (left > right) {
+            return nullptr;
+        }
+
+        auto dummyHead = new ListNode();
+        dummyHead->next = head;
+        auto prev = dummyHead;
+
+        for (int i = 1; i < left; ++i) {
+            prev = prev->next;
+        }
+
+        auto cur = prev->next;
+
+        for (int i = 0; i < right - left; ++i) {
+            auto next = cur->next;
+
+            cur->next = next->next;
+            next->next = prev->next;
+            prev->next = next;
+        }
+
+        return dummyHead->next;
+    }
+};
 ```
 
 ### []()
