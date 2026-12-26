@@ -19370,16 +19370,115 @@ public:
 };
 ```
 
-### []()
+### [27. Remove Element](https://leetcode.com/problems/remove-element/)
+
+#### tag - 左右指针适合删除元素很少，快慢指针适合需要保持顺序。快慢指针的原理是 fast：负责遍历数组，寻找需要保留的元素，slow：负责记录下一个需要写入的位置。
+
+#### 左右指针
 
 ```cpp
+class Solution {
+public:
+    int removeElement(vector<int>& nums, int val) {
+        // edge case
+        if (nums.empty()) {
+            return 0;
+        }
 
+        const int n = nums.size();
+
+        int left = 0;
+        int right = n - 1;
+        while (left <= right && nums[right] == val) {
+            --right;
+        }
+
+        while (left <= right) {
+            if (nums[left] == val) {
+                std::swap(nums[left], nums[right]);
+                ++left;
+
+                while (nums[right] == val) {
+                    --right;
+                }
+            } else {
+                ++left;
+            }
+        }
+
+        return left;
+    }
+};
 ```
 
-### []()
+#### 快慢指针
 
 ```cpp
+class Solution {
+public:
+    int removeElement(vector<int>& nums, int val) {
+        // edge case
+        if (nums.empty()) {
+            return 0;
+        }
 
+        const int n = nums.size();
+
+        int slow = 0;
+        int fast = 0;
+
+        while (fast < n) {
+            if (nums[fast] != val) {
+                nums[slow] = nums[fast];
+
+                ++slow;
+                ++fast;
+            } else {
+                ++fast;
+            }
+        }
+
+        return slow;
+    }
+};
+```
+
+### [26. Remove Duplicates from Sorted Array](https://leetcode.com/problems/remove-duplicates-from-sorted-array/)
+
+#### 快慢指针
+
+```cpp
+class Solution {
+public:
+    int removeDuplicates(vector<int>& nums) {
+        // edge case
+        if (nums.empty()) {
+            return 0;
+        }
+
+        const int n = nums.size();
+
+        int slow = 0;
+        int fast = 0;
+
+        std::unordered_set<int> visited;
+
+        while (fast < n) {
+            if (!visited.count(nums[fast])) {
+                visited.insert(nums[fast]);
+
+                nums[slow] = nums[fast];
+
+                ++slow;
+                ++fast;
+            } else {
+                ++fast;
+            }
+        }
+
+        return slow;
+    }
+};
 ```
 
 ### []()
