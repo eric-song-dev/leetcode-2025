@@ -19481,10 +19481,56 @@ public:
 };
 ```
 
-### []()
+### [189. Rotate Array](https://leetcode.com/problems/rotate-array/)
+
+#### 空间复杂度 O(n)
 
 ```cpp
+class Solution {
+public:
+    void rotate(vector<int>& nums, int k) {
+        // edge case
+        if (nums.empty()) {
+            return;
+        }
 
+        const int n = nums.size();
+        k %= n;
+        if (k == 0) {
+            return;
+        }
+
+        auto tmpNums = nums;
+
+        for (int i = 0; i < n; ++i) {
+            nums[(i + k) % n] = tmpNums[i];
+        }
+    }
+};
+```
+
+#### 空间复杂度 O(1)
+
+```cpp
+class Solution {
+public:
+    void rotate(vector<int>& nums, int k) {
+        // edge case
+        if (nums.empty()) {
+            return;
+        }
+
+        const int n = nums.size();
+        k %= n;
+        if (k == 0) {
+            return;
+        }
+
+        std::reverse(nums.begin(), nums.end());
+        std::reverse(nums.begin(), nums.begin() + k);
+        std::reverse(nums.begin() + k, nums.end());
+    }
+};
 ```
 
 ### []()
