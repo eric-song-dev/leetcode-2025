@@ -19535,10 +19535,38 @@ public:
 };
 ```
 
-### []()
+### [1539. Kth Missing Positive Number](https://leetcode.com/problems/kth-missing-positive-number/)
 
 ```cpp
+class Solution {
+public:
+    int findKthPositive(vector<int>& arr, int k) {
+        // edge case
+        if (arr.empty() || k < 1) {
+            return -1;
+        }
 
+        const int n = arr.size();
+
+        int cursor = 0;
+        int i = 0;
+
+        while (1) {
+            ++cursor;
+            
+            if (i < n && arr[i] == cursor) {
+                ++i;
+            } else {
+                --k;
+                if (k == 0) {
+                    return cursor;
+                }
+            }
+        }
+
+        return -1;
+    }
+};
 ```
 
 ### []()
