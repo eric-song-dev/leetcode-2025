@@ -19569,28 +19569,447 @@ public:
 };
 ```
 
-### []()
+### [949. Largest Time for Given Digits](https://leetcode.com/problems/largest-time-for-given-digits/)
+
+#### tag - 优化版里加了一些 prune
+
+#### 普通版
 
 ```cpp
+class Solution {
+private:
+    bool isValidTime(const std::string& str) {
+        const int hour = std::stoi(str.substr(0, 2));
+        const int min = std::stoi(str.substr(2, 2));
 
+        return hour >= 0 && hour <= 23 && min >= 00 && min <= 59;
+    }
+
+    bool isLatestTime(const std::string& a, const std::string& b) {
+        const int hour1 = std::stoi(a.substr(0, 2));
+        const int min1 = std::stoi(a.substr(2, 2));
+
+        const int hour2 = std::stoi(b.substr(0, 2));
+        const int min2 = std::stoi(b.substr(2, 2));
+
+        if (hour1 == hour2) {
+            return min1 > min2;
+        }
+
+        return hour1 > hour2;
+    }
+
+    void backtrack(const vector<int>& arr, 
+                   vector<bool>& visited,
+                   std::string& path,
+                   std::string& res) {
+        // collect result
+        if (path.size() == 4) {
+            if (!isValidTime(path)) {
+                return;
+            }
+
+            if (res.empty()) {
+                res = "0000";
+            }
+
+            if (isLatestTime(path, res)) {
+                res = path;
+            }
+
+            return;
+        }
+
+        for (int i = 0; i < 4; ++i) {
+            if (visited[i]) {
+                continue;
+            }
+
+            // make decision
+            visited[i] = true;
+            int originalSize = path.size();
+            path.append(std::to_string(arr[i]));
+
+            backtrack(arr, visited, path, res);
+
+            // cancel decision
+            path.resize(originalSize);
+            visited[i] = false;
+        }
+    }
+
+public:
+    string largestTimeFromDigits(vector<int>& arr) {
+        // edge case
+        if (arr.size() != 4) {
+            return "";
+        }
+
+        std::string res;
+        std::string path;
+        vector<bool> visited(4, false);
+
+        backtrack(arr, visited, path, res);
+
+        return res.empty() ? res : res.insert(2, ":");
+    }
+};
 ```
 
-### []()
+#### 优化版
 
 ```cpp
+class Solution {
+private:
+    void backtrack(const vector<int>& arr, 
+                   vector<bool>& visited,
+                   std::string& path,
+                   std::string& res) {
+        if (path.size() == 1) {
+            if (path[0] > '2') {
+                return;
+            }
+        }
 
+        if (path.size() == 2 && path > "23") {
+            return;
+        }
+
+        if (path.size() == 3) {
+            if (path[2] > '5') {
+                return;
+            }
+        }
+
+        // collect result
+        if (path.size() == 4) {
+            res = std::max(res, path);
+            return;
+        }
+
+        for (int i = 0; i < 4; ++i) {
+            if (visited[i]) {
+                continue;
+            }
+
+            // make decision
+            visited[i] = true;
+            int originalSize = path.size();
+            path.append(std::to_string(arr[i]));
+
+            backtrack(arr, visited, path, res);
+
+            // cancel decision
+            path.resize(originalSize);
+            visited[i] = false;
+        }
+    }
+
+public:
+    string largestTimeFromDigits(vector<int>& arr) {
+        // edge case
+        if (arr.size() != 4) {
+            return "";
+        }
+
+        std::string res;
+        std::string path;
+        vector<bool> visited(4, false);
+
+        backtrack(arr, visited, path, res);
+
+        return res.empty() ? res : res.insert(2, ":");
+    }
+};
 ```
 
-### []()
+### [359. Logger Rate Limiter](https://leetcode.com/problems/logger-rate-limiter/description/)
+
+#### tag - 当数据量很大的时候，可以用 queue 来删除老旧的 log，unordered_set 来存储要打印的 message，当然更好的做法可以把 remove logic 放到另一个 thread 里去
+
+#### 普通版
 
 ```cpp
+class Logger {
+private:
+    std::unordered_map<std::string, int> messages;
 
+public:
+    Logger() {
+        
+    }
+    
+    bool shouldPrintMessage(int timestamp, string message) {
+        if (messages.count(message) && timestamp - messages[message] < 10) {
+            return false;
+        }
+        
+        messages[message] = timestamp;
+        return true;
+    }
+};
+
+/**
+ * Your Logger object will be instantiated and called as such:
+ * Logger* obj = new Logger();
+ * bool param_1 = obj->shouldPrintMessage(timestamp,message);
+ */
 ```
 
-### []()
+#### queue + unordered_set
 
 ```cpp
+class Logger {
+private:
+    std::queue<std::pair<int, std::string>> logs;
+    std::unordered_set<std::string> messages;
 
+public:
+    Logger() {
+        
+    }
+    
+    bool shouldPrintMessage(int timestamp, string message) {
+        while (!logs.empty() && timestamp - logs.front().first >= 10) {
+            messages.erase(logs.front().second);
+            logs.pop();
+        }
+
+        if (messages.count(message)) {
+            return false;
+        }
+
+        messages.insert(message);
+        logs.push({timestamp, message});
+        return true;
+    }
+};
+
+/**
+ * Your Logger object will be instantiated and called as such:
+ * Logger* obj = new Logger();
+ * bool param_1 = obj->shouldPrintMessage(timestamp,message);
+ */
+```
+
+### [720. Longest Word in Dictionary](https://leetcode.com/problems/longest-word-in-dictionary/)
+
+#### tag - 好题，有很多种 solution 可以解决，可以一步一步优化
+
+#### 普通版，top down
+
+```cpp
+class Solution {
+public:
+    string longestWord(vector<string>& words) {
+        // edge case
+        if (words.empty()) {
+            return "";
+        }
+
+        const int n = words.size();
+
+        std::unordered_set<std::string> wordSet(words.begin(), words.end());
+
+        std::sort(words.begin(), words.end(), [](const auto& a, const auto& b) {
+            if (a.size() == b.size()) {
+                return a > b;
+            }
+
+            return a.size() < b.size();
+        });
+
+        for (int i = n - 1; i >= 0; --i) {
+            auto& word = words[i];
+            auto size = word.size();
+
+            while (--size) {
+                if (!wordSet.count(word.substr(0, size))) {
+                    break;
+                }
+            }
+
+            if (size == 0) {
+                return word;
+            }
+        }
+
+        return "";
+    }
+};
+```
+
+#### 优化版，bottom up
+
+```cpp
+class Solution {
+public:
+    string longestWord(vector<string>& words) {
+        // edge case
+        if (words.empty()) {
+            return "";
+        }
+
+        std::sort(words.begin(), words.end());
+
+        std::unordered_set<std::string> validWords;
+        validWords.insert("");
+        std::string res;
+
+        for (const auto& word : words) {
+            if (!validWords.count(word.substr(0, word.size() - 1))) {
+                continue;
+            }
+
+            validWords.insert(word);
+            if (word.size() > res.size() || (word.size() == res.size() && word < res)) {
+                res = word;
+            }
+        }
+
+        return res;
+    }
+};
+```
+
+#### TrieNode + backtrack
+
+```cpp
+class Solution {
+private:
+    struct TrieNode {
+        std::vector<TrieNode*> children = std::vector<TrieNode*>(26, nullptr);
+        bool isEnd = false;
+    };
+
+    TrieNode* root;
+
+    void insert(const std::string& word) {
+        auto node = root;
+
+        for (const auto ch : word) {
+            int index = ch - 'a';
+
+            if (!node->children[index]) {
+                node->children[index] = new TrieNode();
+            }
+
+            node = node->children[index];
+        }
+
+        node->isEnd = true;
+    }
+
+    void backtrack(TrieNode* root, std::string& path, std::string& res) {
+        // collect result
+        if (path.size() > res.size() || (path.size() == res.size() && path < res)) {
+            res = path;
+        }
+
+        for (int i = 0; i < 26; ++i) {
+            auto child = root->children[i];
+
+            if (!child || !child->isEnd) {
+                continue;
+            }
+
+            // make decision
+            path.push_back('a' + i);
+
+            backtrack(child, path, res);
+
+            // cancel decision
+            path.pop_back();
+        }
+    }
+
+public:
+    string longestWord(vector<string>& words) {
+        // edge case
+        if (words.empty()) {
+            return "";
+        }
+
+        root = new TrieNode();
+
+        for (const auto& word : words) {
+            insert(word);
+        }
+
+        std::string path;
+        std::string res;
+
+        backtrack(root, path, res);
+
+        return res;
+    }
+};
+```
+
+### [1347. Minimum Number of Steps to Make Two Strings Anagram](https://leetcode.com/problems/minimum-number-of-steps-to-make-two-strings-anagram/)
+
+#### tag - 自己写个例子推导一下就懂了
+
+```cpp
+class Solution {
+public:
+    int minSteps(string s, string t) {
+        // edge case
+        if (s.empty() || s.size() != t.size()) {
+            return -1;
+        }
+
+        std::vector<int> freq(26, 0);
+
+        for (const auto ch : s) {
+            ++freq[ch - 'a'];
+        }
+
+        for (const auto ch : t) {
+            --freq[ch - 'a'];
+        }
+
+        int positiveNum = 0;
+        int negativeNum = 0;
+
+        for (const auto count : freq) {
+            if (count >= 0) {
+                positiveNum += count;
+            } else {
+                negativeNum += count;
+            }
+        }
+
+        return std::max(positiveNum, -negativeNum);
+    }
+};
+
+/*
+s = "leetcode", t = "practice"
+
+s
+l:1
+e:3
+t:1
+c:1
+o:1
+d:1
+
+1+2+0+1+1
+-1
+
+t
+l:0
+e:1
+t:1
+c:2
+o:0
+d:0
+p:1
+r:1
+a:1
+i:1
+*/
 ```
 
 ### []()
