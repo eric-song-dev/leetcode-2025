@@ -6524,26 +6524,30 @@ class Solution {
 public:
     int minPathSum(vector<vector<int>>& grid) {
         // edge case
-        if (grid.empty() || grid[0].empty()) return -1;
-        
+        if (grid.empty() || grid[0].empty()) {
+            return 0;
+        }
+
         const int m = grid.size();
         const int n = grid[0].size();
 
+        // define dp table
         // dp[i][j] represents a minimal sum path from top left to bottom right, where grid[i][j] is bottom right
-        std::vector<std::vector<int>> dp(m + 1, std::vector<int>(n + 1, 0));
+        std::vector<std::vector<int>> dp(m, std::vector<int>(n, 0));
 
-        // intial dp table
+        // initialize dp table
         dp[0][0] = grid[0][0];
+
         for (int i = 1; i < m; ++i) {
             dp[i][0] = dp[i - 1][0] + grid[i][0];
         }
+
         for (int j = 1; j < n; ++j) {
             dp[0][j] = dp[0][j - 1] + grid[0][j];
         }
 
         for (int i = 1; i < m; ++i) {
             for (int j = 1; j < n; ++j) {
-                // dp state transition
                 dp[i][j] = std::min(dp[i - 1][j], dp[i][j - 1]) + grid[i][j];
             }
         }
@@ -6551,27 +6555,68 @@ public:
         return dp[m - 1][n - 1];
     }
 };
+```
 
-/*
-Time Complexity: O(m*n)
-Space Complexity: O(m*n)
+#### Dijkstra
 
-define dp table
-dp[i][j] represents a minimal sum path from top left to bottom right, where grid[i][j] is bottom right
-std::vector<std::vector<int>> dp(m + 1, std::vector<int>(n + 1, 0));
+```cpp
+class Solution {
+private:
+    std::vector<std::pair<int, int>> directions = {
+        {0, 1},
+        {1, 0},
+    };
 
-intial dp table
-dp[0][0] = grid[0][0];
-for (int i = 1; i < m; ++i) {
-    dp[i][0] = dp[i - 1][0] + grid[i - 1][0];
-}
-for (int j = 1; j < n; ++j) {
-    dp[0][j] = dp[0][j - 1] + grid[0][j - 1];
-}
+public:
+    int minPathSum(vector<vector<int>>& grid) {
+        // edge case
+        if (grid.empty() || grid[0].empty()) {
+            return 0;
+        }
 
-dp state transition
-dp[i][j] = std::min(dp[i - 1][j], dp[i][j - 1]) + grid[i][j];
-*/
+        const int m = grid.size();
+        const int n = grid[0].size();
+
+        // <num, i, j>
+        using Node = std::tuple<int, int, int>;
+        std::priority_queue<Node, std::vector<Node>, std::greater<Node>> pq;
+        std::vector<std::vector<int>> dist(m, std::vector<int>(n, INT_MAX));
+
+        pq.push({grid[0][0], 0, 0});
+        dist[0][0] = grid[0][0];
+
+        while (!pq.empty()) {
+            auto [curDist, i, j] = pq.top();
+            pq.pop();
+
+            if (curDist > dist[i][j]) {
+                continue;
+            }
+
+            if (i == m - 1 && j == n - 1) {
+                return curDist;
+            }
+
+            for (const auto& [dx, dy] : directions) {
+                auto x = i + dx;
+                auto y = j + dy;
+
+                if (x < 0 || x >= m 
+                    || y < 0 || y >= n) {
+                    continue;
+                }
+
+                auto newDist = curDist + grid[x][y];
+                if (newDist < dist[x][y]) {
+                    pq.push({newDist, x, y});
+                    dist[x][y] = newDist;
+                }
+            }
+        }
+
+        return 0;
+    }
+};
 ```
 
 ### [55. Jump Game](https://leetcode.com/problems/jump-game/)
@@ -11518,7 +11563,7 @@ Space Complexity: O(1)
 */
 ```
 
-### [912. Sort an Array](https://leetcode.com/problems/sort-an-array/description/)
+### [912. Sort an Array](https://leetcode.com/problems/sort-an-array/)
 
 #### tag - quick sort 这里一定要用 rand() 随机选择 pivot，不然会超时。quick sort 是前序遍历，merge sort 是后序遍历
 
@@ -19723,7 +19768,7 @@ public:
 };
 ```
 
-### [359. Logger Rate Limiter](https://leetcode.com/problems/logger-rate-limiter/description/)
+### [359. Logger Rate Limiter](https://leetcode.com/problems/logger-rate-limiter/)
 
 #### tag - 当数据量很大的时候，可以用 queue 来删除老旧的 log，unordered_set 来存储要打印的 message，当然更好的做法可以把 remove logic 放到另一个 thread 里去
 
@@ -20012,70 +20057,575 @@ i:1
 */
 ```
 
-### []()
+### [2262. Total Appeal of A String](https://leetcode.com/problems/total-appeal-of-a-string/)
+
+#### tag - 自己举个例子，然后推导下就知道需要用 dp 了
+
+#### 一维 dp，O(n^3)，TLE
+
+```cpp
+class Solution {
+public:
+    long long appealSum(string s) {
+        // edge case
+        if (s.size() <= 1) {
+            return s.size();
+        }
+
+        const int n = s.size();
+
+        // define dp table
+        // dp[i] represents total appeal of all of its substrings of s[0...i - 1]
+        std::vector<long long> dp(n + 1, 0);
+        
+        // initialize dp table
+        dp[1] = 1;
+
+        for (int i = 2; i <= n; ++i) {
+            long long newSum = 0;
+
+            for (int j = 0; j < i; ++j) {
+                auto substring = s.substr(j, i - j);
+                std::vector<int> freq(26, 0);
+
+                for (const auto ch : substring) {
+                    ++freq[ch - 'a'];
+                }
+
+                for (const auto count : freq) {
+                    if (count == 0) {
+                        continue;
+                    }
+
+                    ++newSum;
+                }
+            }
+
+            dp[i] = dp[i - 1] + newSum;
+        }
+
+        return dp[n];
+    }
+};
+
+/*
+"a",    "b",    "b",    "c",    "a"
+1,      1,      1,      1,      1
+
+"ab",   "bb",   "bc",   "ca"
+2,      1,      2,      2
+
+"abb",  "bbc",  "bca"
+2,      2,      3
+
+"abbc", "bbca"
+3,      3
+
+"abbca"
+3
+
+"a": 1
+"ab": 1 + 3
+"abb": 1 + 3 + 4
+"abbc": 1 + 3 + 4 + 8
+"abbca": 1 + 3 + 4 + 8 + 12 = 28
+*/
+```
+
+#### 一维 dp，O(n^2)，TLE
+
+```cpp
+class Solution {
+public:
+    long long appealSum(string s) {
+        // edge case
+        if (s.size() <= 1) {
+            return s.size();
+        }
+
+        const int n = s.size();
+
+        // define dp table
+        // dp[i] represents total appeal of all of its substrings of s[0...i - 1]
+        std::vector<long long> dp(n + 1, 0);
+        
+        // initialize dp table
+        dp[1] = 1;
+
+        for (int i = 2; i <= n; ++i) {
+            long long newSum = 0;
+            int distinct = 0;
+            std::vector<int> freq(26, 0);
+
+            for (int j = i - 1; j >= 0; --j) {
+                if (++freq[s[j] - 'a'] == 1) {
+                    ++distinct;
+                }
+
+                newSum += distinct;
+            }
+
+            dp[i] = dp[i - 1] + newSum;
+        }
+
+        return dp[n];
+    }
+};
+
+/*
+"a",    "b",    "b",    "c",    "a"
+1,      1,      1,      1,      1
+
+"ab",   "bb",   "bc",   "ca"
+2,      1,      2,      2
+
+"abb",  "bbc",  "bca"
+2,      2,      3
+
+"abbc", "bbca"
+3,      3
+
+"abbca"
+3
+
+"a": 1
+"ab": 1 + 3
+"abb": 1 + 3 + 4
+"abbc": 1 + 3 + 4 + 8
+"abbca": 1 + 3 + 4 + 8 + 12 = 28
+*/
+```
+
+#### 一维 dp，O(n)
 
 ```cpp
 
 ```
 
-### []()
+### [31. Next Permutation](https://leetcode.com/problems/next-permutation/)
+
+#### tag - 超难的题目，值得重复做
 
 ```cpp
 
 ```
 
-### []()
+### [287. Find the Duplicate Number](https://leetcode.com/problems/find-the-duplicate-number/)
+
+#### tag - 思路太难想了，直接背吧，需要多做几遍
+
+#### binary search + 鸽巢原理（Pigeonhole Principle）
+
+```cpp
+class Solution {
+public:
+    int findDuplicate(vector<int>& nums) {
+        // edge case
+        if (nums.size() <= 1) {
+            return -1;
+        }
+
+        const int n = nums.size() - 1;
+
+        int left = 0;
+        int right = n;
+
+        while (left < right) {
+            int mid = left + (right - left) / 2;
+
+            int count = 0;
+            for (const auto num : nums) {
+                if (num <= mid) {
+                    ++count;
+                }
+            }
+
+            if (count > mid) {
+                right = mid;
+            } else {
+                left = mid + 1;
+            }
+        }
+
+        return left;
+    }
+};
+```
+
+### [58. Length of Last Word](https://leetcode.com/problems/length-of-last-word/)
+
+```cpp
+class Solution {
+public:
+    int lengthOfLastWord(string s) {
+        // edge case
+        if (s.empty()) {
+            return 0;
+        }
+
+        const int n = s.size();
+        int res = 0;
+        int i = n - 1;
+
+        while (i >= 0 && std::isspace(s[i])) {
+            --i;
+        }
+
+        while (i >= 0 && std::isalpha(s[i])) {
+            --i;
+            ++res;
+        }
+
+        return res;
+    }
+};
+```
+
+### [1672. Richest Customer Wealth](https://leetcode.com/problems/richest-customer-wealth/)
+
+```cpp
+class Solution {
+public:
+    int maximumWealth(vector<vector<int>>& accounts) {
+        // edge case
+        if (accounts.empty() || accounts[0].empty()) {
+            return 0;
+        }
+
+        int res = 0;
+
+        for (const auto& account : accounts) {
+            int sum = std::accumulate(account.begin(), account.end(), 0);
+            res = std::max(res, sum);
+        }
+
+        return res;
+    }
+};
+```
+
+### [50. Pow(x, n)](https://leetcode.com/problems/powx-n/)
+
+#### tag - recursive fastpow 的方法要掌握
+
+#### stack-overflow
+
+```cpp
+class Solution {
+public:
+    double myPow(double x, int n) {
+        // base case
+        if (n == 0) {
+            return 1.0;
+        } else if (n > 0) {
+            return x * myPow(x, n - 1);
+        } else {
+            return 1 / x * myPow(x, n + 1);
+        }
+    }
+};
+```
+
+#### TLE
+
+```cpp
+class Solution {
+public:
+    double myPow(double x, int n) {
+        double res = 1.0;
+
+        if (n == 0 || x == 1) {
+            return res;
+        } else if (n > 0) {
+            while (n--) {
+                res *= x;
+            }
+
+            return res;
+        } else {
+            while (n++) {
+                res /= x;
+            }
+
+            return res;
+        }
+    }
+};
+```
+
+#### recursive fastpow
+
+```cpp
+class Solution {
+private:
+    double fastPow(double x, long long power) {
+        // base case
+        if (power == 0) {
+            return 1.0;
+        }
+
+        double half = fastPow(x, power / 2);
+
+        if (power % 2 == 0) {
+            return half * half;
+        } else {
+            return half * half * x;
+        }
+    }
+
+public:
+    double myPow(double x, int n) {
+        long long power = n;
+
+        if (power < 0) {
+            return 1 / fastPow(x, -power);
+        }
+
+        return fastPow(x, power);
+    }
+};
+```
+
+### [234. Palindrome Linked List](https://leetcode.com/problems/palindrome-linked-list/)
+
+#### time complexity: O(n), space complexity: O(n)
+
+```cpp
+/**
+ * Definition for singly-linked list.
+ * struct ListNode {
+ *     int val;
+ *     ListNode *next;
+ *     ListNode() : val(0), next(nullptr) {}
+ *     ListNode(int x) : val(x), next(nullptr) {}
+ *     ListNode(int x, ListNode *next) : val(x), next(next) {}
+ * };
+ */
+class Solution {
+public:
+    bool isPalindrome(ListNode* head) {
+        // edge case
+        if (!head) {
+            return true;
+        }
+
+        std::string str;
+        int size = 0;
+        auto cur = head;
+        while (cur) {
+            ++size;
+            str.push_back(cur->val + '0');
+            cur = cur->next;
+        }
+
+        auto reverseStr = str;
+
+        std::reverse(reverseStr.begin(), reverseStr.end());
+
+        return str == reverseStr;
+    }
+};
+```
+
+#### time complexity: O(n), space complexity: O(1)
 
 ```cpp
 
 ```
 
-### []()
+### [7. Reverse Integer](https://leetcode.com/problems/reverse-integer/)
+
+#### time complexity: O(n), space complexity: O(n)
+
+```cpp
+class Solution {
+public:
+    int reverse(int x) {
+        if (x == INT_MIN) {
+            return 0;
+        }
+
+        int sign = 1;
+
+        if (x < 0) {
+            sign = -1;
+            x = -x;
+        }
+
+        auto str = std::to_string(x);
+        std::reverse(str.begin(), str.end());
+        
+        if (str.size() == 10 && str > "2147483647") {
+            return 0;
+        }
+
+        return std::stoi(str) * sign;
+    }
+};
+```
+
+#### time complexity: O(n), space complexity: O(1)
 
 ```cpp
 
 ```
 
-### []()
+### [643. Maximum Average Subarray I](https://leetcode.com/problems/maximum-average-subarray-i/)
+
+#### tag - 经典的固定窗口长度滑动窗口题目
 
 ```cpp
+class Solution {
+public:
+    double findMaxAverage(vector<int>& nums, int k) {
+        // edge case
+        if (nums.empty() || k < 1 || k > nums.size()) {
+            return 0;
+        }
 
+        const int n = nums.size();
+
+        int windowSum = 0;
+
+        // [left, right)
+        int left = 0;
+        int right = k;
+
+        for (int i = 0; i < k; ++i) {
+            windowSum += nums[i];
+        }
+
+        int maxSum = windowSum;
+
+        while (right < n) {
+            windowSum -= nums[left++];
+            windowSum += nums[right++];
+
+            maxSum = std::max(maxSum, windowSum);
+        }
+
+        return (double)maxSum / k;
+    }
+};
 ```
 
-### []()
+### [35. Search Insert Position](https://leetcode.com/problems/search-insert-position/)
+
+#### tag - 二分太难了，还是需要多做多练习才能掌握
 
 ```cpp
+class Solution {
+public:
+    int searchInsert(vector<int>& nums, int target) {
+        // edge case
+        if (nums.empty()) {
+            return -1;
+        }
 
+        const int n = nums.size();
+
+        // [left, right)
+        int left = 0;
+        int right = n;
+
+        while (left < right) {
+            int mid = left + (right - left) / 2;
+
+            if (nums[mid] == target) {
+                return mid;
+            } else if (nums[mid] > target) {
+                right = mid;
+            } else /*if (nums[mid] < target)*/ {
+                left = mid + 1;
+            }
+        }
+
+        return left;
+    }
+};
 ```
 
-### []()
+### [362. Design Hit Counter](https://leetcode.com/problems/design-hit-counter/)
+
+#### queue
 
 ```cpp
+class HitCounter {
+private:
+    std::queue<int> q;
 
+public:
+    HitCounter() {
+        
+    }
+    
+    void hit(int timestamp) {
+        q.push(timestamp);
+    }
+    
+    int getHits(int timestamp) {
+        while (!q.empty() && timestamp - q.front() >= 300) {
+            q.pop();
+        }
+
+        return q.size();
+    }
+};
+
+/**
+ * Your HitCounter object will be instantiated and called as such:
+ * HitCounter* obj = new HitCounter();
+ * obj->hit(timestamp);
+ * int param_2 = obj->getHits(timestamp);
+ */
 ```
 
-### []()
+#### queue + count
 
 ```cpp
+class HitCounter {
+private:
+    std::queue<std::pair<int, int>> q;
+    int count = 0;
 
-```
+    void removeExpiredHits(int timestamp) {
+        while (!q.empty() && timestamp - q.front().first >= 300) {
+            count -= q.front().second;
+            q.pop();
+        }
+    }
 
-### []()
+public:
+    HitCounter() {
+        
+    }
+    
+    void hit(int timestamp) {
+        removeExpiredHits(timestamp);
 
-```cpp
+        ++count;
 
-```
+        if (!q.empty() && timestamp == q.back().first) {
+            ++q.back().second;
+            return;
+        }
 
-### []()
+        q.push({timestamp, 1});
+    }
+    
+    int getHits(int timestamp) {
+        removeExpiredHits(timestamp);
 
-```cpp
+        return count;
+    }
+};
 
-```
-
-### []()
-
-```cpp
-
+/**
+ * Your HitCounter object will be instantiated and called as such:
+ * HitCounter* obj = new HitCounter();
+ * obj->hit(timestamp);
+ * int param_2 = obj->getHits(timestamp);
+ */
 ```
 
 ### []()
